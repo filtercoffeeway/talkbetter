@@ -50,7 +50,7 @@
 <div class="wrap">
 
 <h1>TalkBetter — Build Specification</h1>
-<p class="lede">A local app that helps a non-native speaker improve spoken English:
+<p class="lede">An app (on the owner's machine or a Raspberry Pi) that helps a non-native speaker improve spoken English:
 fewer filler words, better pace, correct grammar, clearer communication, and a more
 American accent. This document is self-contained: an engineer (or an independent Claude
 session) should be able to build the app end to end from it.</p>
@@ -109,14 +109,17 @@ except for the optional cloud calls in Phases 2–3.</p>
   <tr><td>Frontend</td><td>React + Vite</td><td>Component model gives room to extend; Vite is fast and proxies to the API in dev.</td></tr>
   <tr><td>Audio capture</td><td>Browser <code>MediaRecorder</code></td><td>Zero install, produces webm/opus blobs.</td></tr>
   <tr><td>Backend</td><td>FastAPI (Python) + Uvicorn</td><td>Async, typed, trivial file uploads, auto OpenAPI docs at <code>/docs</code>.</td></tr>
-  <tr><td>Transcription</td><td>faster-whisper (default); Groq-hosted Whisper swappable</td><td>Local, free, word-level timestamps; no API key. Groq runs the same Whisper models in the cloud for low-power hosts. Selected by <code>TRANSCRIPTION_PROVIDER</code>.</td></tr>
-  <tr><td>Grammar/clarity</td><td>LLM (Claude default, OpenAI swappable)</td><td>Strong at ESL correction + structured JSON output.</td></tr>
-  <tr><td>Accent</td><td>Local wav2vec2 phoneme model + espeak-ng (default); Azure Pronunciation Assessment swappable</td><td>Local needs no account or key; Azure gives more polished scores. Selected by <code>PRONUNCIATION_PROVIDER</code>.</td></tr>
-  <tr><td>Audio transcode</td><td>ffmpeg</td><td>Convert webm/opus → 16kHz mono WAV for Whisper/Azure.</td></tr>
+  <tr><td>Transcription</td><td>Whisper hosted by Groq</td><td>Word-level timestamps, cents a month, no local model so it runs on a Pi. Selected by <code>TRANSCRIPTION_PROVIDER</code>.</td></tr>
+  <tr><td>Grammar/clarity</td><td>Claude</td><td>Strong at ESL correction + structured JSON output.</td></tr>
+  <tr><td>Accent</td><td>Azure Pronunciation Assessment</td><td>Phoneme-level scores against a reference sentence. Selected by <code>PRONUNCIATION_PROVIDER</code>.</td></tr>
+  <tr><td>Audio transcode</td><td>ffmpeg</td><td>Convert webm/opus → 16kHz mono WAV for Azure.</td></tr>
 </table>
 <p class="muted">Pinned versions live in <code>backend/requirements.txt</code> and
-<code>frontend/package.json</code>. ffmpeg must be installed on the host (<code>brew install ffmpeg</code>), and
-<code>espeak-ng</code> for local accent scoring (<code>brew install espeak-ng</code>).</p>
+<code>frontend/package.json</code>. ffmpeg must be installed on the host (<code>brew install ffmpeg</code>),.</p>
+<p class="muted"><strong>Dec 2026:</strong> the local providers (faster-whisper; wav2vec2 + espeak-ng
+accent scoring) and the OpenAI LLM path were removed so the backend runs on a Raspberry Pi. Each
+service still sits behind one dispatch function, so a provider can be added back as a module plus a
+config value. See git history for the old implementations.</p>
 
 <!-- ============================================================= -->
 <h2 id="architecture">3. Architecture & data flow</h2>
@@ -162,11 +165,10 @@ sections are non-null, so partially-built backends still work.</p>
 │       ├── config.py          # Settings (pydantic-settings, reads .env)
 │       ├── routers/analysis.py        # POST /api/analyze orchestration
 │       ├── services/
-│       │   ├── transcription.py       # Phase 1  dispatch (local Whisper | Groq)
+│       │   ├── transcription.py       # Phase 1  dispatch -> transcription_groq.py
 │       │   ├── filler_pace.py         # Phase 1  (pure python)    [stub]
 │       │   ├── llm_feedback.py        # Phase 2  (LLM)            [stub]
 │       │   ├── pronunciation.py       # Phase 3  provider dispatch
-│       │   ├── pronunciation_local.py # Phase 3  (wav2vec2 + espeak-ng, no key)
 │       │   └── pronunciation_azure.py # Phase 3  (Azure)
 │       └── models/schemas.py          # Pydantic response models (API contract)
 │   └── tests/test_filler_pace.py      # Phase 1 unit tests (skipped until impl)
@@ -261,16 +263,12 @@ ProgramAttempt). Day numbers and activity ids are progress keys — don't renumb
 <code>.env.example</code> → <code>.env</code> and fill in as you reach each phase.</p>
 <table>
   <tr><th>Variable</th><th>Phase</th><th>Default</th><th>Purpose</th></tr>
-  <tr><td><code>TRANSCRIPTION_PROVIDER</code></td><td>1</td><td>local</td><td>"local" (faster-whisper) or "groq"</td></tr>
+  <tr><td><code>TRANSCRIPTION_PROVIDER</code></td><td>1</td><td>groq</td><td>Only "groq"</td></tr>
   <tr><td><code>GROQ_API_KEY</code> / <code>GROQ_WHISPER_MODEL</code></td><td>1</td><td>— / whisper-large-v3-turbo</td><td>Groq credentials and model</td></tr>
-  <tr><td><code>WHISPER_MODEL</code></td><td>1</td><td>base</td><td>tiny→large-v3 (speed vs accuracy)</td></tr>
-  <tr><td><code>WHISPER_DEVICE</code> / <code>WHISPER_COMPUTE_TYPE</code></td><td>1</td><td>cpu / int8</td><td>Use cuda/float16 if you have a GPU</td></tr>
-  <tr><td><code>LLM_PROVIDER</code></td><td>2</td><td>anthropic</td><td>"anthropic" or "openai"</td></tr>
+  <tr><td><code>LLM_PROVIDER</code></td><td>2</td><td>anthropic</td><td>Only "anthropic"</td></tr>
   <tr><td><code>ANTHROPIC_API_KEY</code> / <code>ANTHROPIC_MODEL</code></td><td>2</td><td>— / claude-sonnet-4-6</td><td>Claude credentials</td></tr>
-  <tr><td><code>OPENAI_API_KEY</code> / <code>OPENAI_MODEL</code></td><td>2</td><td>— / gpt-4o</td><td>If swapping providers</td></tr>
-  <tr><td><code>SAVE_RECORDINGS</code></td><td>3</td><td>false</td><td>Keep accent audio in <code>data/recordings/</code> (for <code>scripts/compare_providers.py</code>)</td></tr>
-  <tr><td><code>PRONUNCIATION_PROVIDER</code></td><td>3</td><td>local</td><td>"local" (on-device) or "azure"</td></tr>
-  <tr><td><code>PRONUNCIATION_MODEL</code> / <code>ESPEAK_VOICE</code></td><td>3</td><td>facebook/wav2vec2-lv-60-espeak-cv-ft / en-us</td><td>Local provider: phoneme model + reference accent</td></tr>
+  <tr><td><code>SAVE_RECORDINGS</code></td><td>3</td><td>false</td><td>Keep accent audio in <code>data/recordings/</code> (for replay)</td></tr>
+  <tr><td><code>PRONUNCIATION_PROVIDER</code></td><td>3</td><td>azure</td><td>Only "azure"</td></tr>
   <tr><td><code>AZURE_SPEECH_KEY</code> / <code>AZURE_SPEECH_REGION</code></td><td>3</td><td>—</td><td>Azure Speech resource (if provider=azure)</td></tr>
 </table>
 
@@ -278,7 +276,7 @@ ProgramAttempt). Day numbers and activity ids are progress keys — don't renumb
 <h2 id="setup">7. Local setup & run</h2>
 <h4>Prerequisites</h4>
 <pre><code># macOS
-brew install python@3.11 node ffmpeg espeak-ng</code></pre>
+brew install python@3.11 node ffmpeg</code></pre>
 <h4>Backend</h4>
 <pre><code>cd backend
 python3 -m venv .venv && source .venv/bin/activate
@@ -293,28 +291,22 @@ npm run dev                   # http://localhost:5173  (proxies /api → backend
 Phase-1 feedback once <code>transcription.py</code> and <code>filler_pace.py</code> are implemented.</p>
 
 <!-- ============================================================= -->
-<h2 id="phase1">8. Phase 1 — Transcription + pace + fillers <span class="pill local">No API key</span></h2>
+<h2 id="phase1">8. Phase 1 — Transcription + pace + fillers <span class="pill">Groq key</span></h2>
 <div class="panel phase">
 <p><strong>Outcome:</strong> Record speech → see a transcript, words-per-minute, long-pause count,
-and filler-word breakdown. Fully local. This is the first end-to-end loop; get it solid before anything else.</p>
+and filler-word breakdown. This is the first end-to-end loop; get it solid before anything else.</p>
 
 <h3>8.1 Transcription — <code>services/transcription.py</code></h3>
 <ul>
-  <li>Lazy-load a single <code>WhisperModel(settings.whisper_model, device=..., compute_type=...)</code>
-  at module import (model load is expensive; do it once).</li>
-  <li>Browser audio is webm/opus. Write the uploaded bytes to a temp file; faster-whisper decodes
-  via its bundled <code>av</code>/ffmpeg. (Optionally transcode to 16kHz mono WAV first for reliability.)</li>
-  <li>Call <code>model.transcribe(path, word_timestamps=True)</code>. Iterate <code>segments</code>, then
-  <code>segment.words</code> → build <code>WordTiming(word, start, end)</code> list.</li>
-  <li>Return <code>Transcript(text=joined, words=[...], duration_sec=info.duration)</code>.</li>
+  <li><code>transcription.py</code> dispatches on <code>TRANSCRIPTION_PROVIDER</code> (only
+  <code>groq</code>); <code>is_available()</code> is false without a key and the endpoint returns 503.</li>
+  <li><code>transcription_groq.py</code> sends the uploaded bytes as-is (webm accepted, no transcode)
+  to Groq's Whisper API with <code>response_format="verbose_json"</code>,
+  <code>timestamp_granularities=["word","segment"]</code>, <code>language="en"</code> and
+  <code>VERBATIM_PROMPT</code> (a disfluent prompt so Whisper keeps "um"/"uh").</li>
+  <li>Map <code>words[]</code> → <code>WordTiming(word, start, end)</code> and
+  <code>duration</code> (or the last segment end) → <code>Transcript.duration_sec</code>.</li>
 </ul>
-<p><strong>Providers.</strong> <code>transcription.py</code> is a dispatcher on
-<code>TRANSCRIPTION_PROVIDER</code>: <code>transcription_local.py</code> is the faster-whisper
-implementation above; <code>transcription_groq.py</code> sends the uploaded bytes (webm accepted, no
-transcode) to Groq's Whisper API with <code>response_format="verbose_json"</code>,
-<code>timestamp_granularities=["word","segment"]</code> and the same verbatim prompt, and maps
-<code>words[]</code> / <code>duration</code> to the same <code>Transcript</code>. Both share
-<code>VERBATIM_PROMPT</code> so filler counts stay comparable.</p>
 
 <h3>8.2 Pace & fillers — <code>services/filler_pace.py</code></h3>
 <ul>
@@ -355,33 +347,20 @@ explanations, and clarity is scored with actionable rephrase tips.</p>
 <ul class="tight">
   <li>A clip with deliberate grammar errors returns a sensible <code>corrected_text</code> and ≥1 grammar issue.</li>
   <li><code>clarity.score</code> is 0–100 with a non-empty summary.</li>
-  <li>Switching <code>LLM_PROVIDER</code> between anthropic/openai works without code changes beyond the key.</li>
   <li>Malformed model output never 500s the endpoint (graceful fallback).</li>
 </ul>
 </div>
 </div>
 
 <!-- ============================================================= -->
-<h2 id="phase3">10. Phase 3 — American accent <span class="pill local">Local (Azure optional)</span></h2>
+<h2 id="phase3">10. Phase 3 — American accent <span class="pill">Azure key</span></h2>
 <div class="panel phase">
 <p><strong>Outcome:</strong> In accent-practice mode, the user reads a reference sentence and gets
 overall + per-word + per-phoneme pronunciation scores, with problem words surfaced.</p>
 <h3>Implementation — <code>services/pronunciation.py</code> (dispatch)</h3>
-<p><code>PRONUNCIATION_PROVIDER</code> selects the implementation; both return the same
-<code>AccentReport</code>. <code>is_available()</code> lets the router skip Phase 3 gracefully when
+<p><code>PRONUNCIATION_PROVIDER</code> selects the implementation (only <code>azure</code>); it returns
+an <code>AccentReport</code>. <code>is_available()</code> lets the router skip Phase 3 gracefully when
 the provider isn't set up.</p>
-<h4><code>pronunciation_local.py</code> — default, no key</h4>
-<ul>
-  <li>Expected phonemes: <code>espeak-ng --ipa --sep=_ -v en-us</code>, one word at a time.</li>
-  <li>Heard phonemes: wav2vec2 CTC model <code>facebook/wav2vec2-lv-60-espeak-cv-ft</code>
-  (trained on espeak's phoneme set, so the two line up); ~20ms frames, ~1.2 GB download on first use.</li>
-  <li>Accuracy: CTC forced alignment places each expected phoneme; its score is the model's
-  confidence in that phoneme at its aligned frames (GOP-style).</li>
-  <li>Completeness: greedy decode edit-aligned to the expected phonemes; a word with none heard is an
-  <code>Omission</code>. Fluency penalises inter-word pauses over 0.3s.
-  <code>pron_score = 0.6·accuracy + 0.2·fluency + 0.2·completeness</code>.</li>
-  <li>A word is a <code>Mispronunciation</code> if its accuracy is &lt;60 or any single phoneme is &lt;25.</li>
-</ul>
 <h4><code>pronunciation_azure.py</code> — <code>PRONUNCIATION_PROVIDER=azure</code></h4>
 <ul>
   <li>Create an Azure Speech resource; put key + region in <code>.env</code>.</li>

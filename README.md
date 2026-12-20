@@ -1,12 +1,13 @@
 # TalkBetter 🎙️
 
-**A private, local speaking coach for non-native English speakers.**
+**A private speaking coach for non-native English speakers.**
 Record yourself in the browser and get feedback on filler words, pace, grammar,
 clarity, confidence, how well you structure your thoughts, and your American accent,
 and follow a **30-day, 30-minutes-a-day program** that measures your progress honestly.
 
-Speech recognition and accent scoring run on your own machine. Nothing is uploaded
-unless you add an API key (see [Privacy](#privacy)).
+It runs on your own machine or a Raspberry Pi; the heavy lifting is done by three
+cloud APIs (Groq for speech-to-text, Claude for feedback, Azure for accent scoring),
+so it needs no GPU or big downloads (see [Privacy](#privacy)).
 
 ---
 
@@ -36,13 +37,13 @@ Your history across all sessions: pace, fillers, clarity and pronunciation over 
 
 | Feedback | How | Needs |
 |---|---|---|
-| Transcript, words per minute, long pauses | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), locally (or the same Whisper hosted by [Groq](https://groq.com)) | nothing (Groq: API key) |
-| Filler words ("um", "like", "you know", …) | local counting on the transcript | nothing |
-| American accent (per word and per sound) | a local phoneme model (wav2vec2) compared with American pronunciations from espeak-ng | `espeak-ng`, `ffmpeg` |
+| Transcript, words per minute, long pauses | Whisper hosted by [Groq](https://groq.com) | Groq API key |
+| Filler words ("um", "like", "you know", …) | counted on the transcript | Groq API key |
+| American accent (per word and per sound) | [Azure Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment) | Azure Speech key + region, `ffmpeg` |
 | Grammar you can hear, clarity | Claude | Anthropic API key |
 | Confidence, structure (thought process), vocabulary, and a "say it like this" rewrite | Claude, scored against a fixed rubric | Anthropic API key |
 
-Without a key the app still works: you get the transcript, pace, fillers and accent scoring.
+The Groq key is required; each of the other two turns on its section when added.
 
 ---
 
@@ -52,7 +53,7 @@ Without a key the app still works: you get the transcript, pace, fillers and acc
 
 | | macOS ([Homebrew](https://brew.sh)) | Ubuntu / Debian |
 |---|---|---|
-| Python 3.11+, Node.js 18+, ffmpeg, espeak-ng | `brew install python node ffmpeg espeak-ng` | `sudo apt install python3 python3-venv nodejs npm ffmpeg espeak-ng` |
+| Python 3.11+, Node.js 18+, ffmpeg | `brew install python node ffmpeg` | `sudo apt install python3 python3-venv nodejs npm ffmpeg` |
 
 > **Ubuntu 22.04 or older:** the `nodejs` package is too old for the frontend. Install Node 18+ from [nodejs.org](https://nodejs.org) or [NodeSource](https://github.com/nodesource/distributions) instead.
 >
@@ -71,19 +72,20 @@ everything, creates `backend/.env`, and starts both servers.
 
 Then open **http://localhost:5173**, create a profile with your name, and allow microphone access.
 
-### 3. (Recommended) Add an Anthropic API key
+### 3. Add your API keys
 
-Grammar, clarity, confidence and structure scoring need a key from
-[console.anthropic.com](https://console.anthropic.com). Put it in `backend/.env`:
+Put them in `backend/.env`, then restart with `./restart.sh`:
 
 ```bash
-ANTHROPIC_API_KEY=sk-ant-...
+GROQ_API_KEY=gsk_...            # required: console.groq.com/keys
+ANTHROPIC_API_KEY=sk-ant-...    # grammar, clarity, confidence, structure: console.anthropic.com
+AZURE_SPEECH_KEY=...            # accent scoring: an Azure "Speech" resource (free F0 tier is enough)
+AZURE_SPEECH_REGION=eastus
 ```
 
-Then restart with `./restart.sh`.
-
-A typical day of the program makes a handful of short requests. It costs well under a
-dollar a day with the default model (Claude Sonnet), and less with `claude-haiku-4-5`.
+Rough cost for daily practice: Groq transcription is cents a month, Azure's free
+tier covers read-aloud scoring, and Claude is well under a dollar a day with the
+default model (Claude Sonnet).
 
 ### Stop / restart
 
@@ -96,16 +98,27 @@ Logs go to `backend.log` and `frontend.log` in the repo root.
 
 ---
 
-## ⏳ The first run is slow (once)
+## Run it on a Raspberry Pi
 
-| What | Size | When |
-|---|---|---|
-| Python packages (mostly PyTorch) | ~2 GB | during `./start.sh` |
-| Whisper speech model (`small` by default) | ~500 MB | your first recording |
-| Accent model | ~1.2 GB | your first read-aloud |
+Nothing heavy runs locally, so a Pi 4 is plenty. On the Pi (64-bit Pi OS):
 
-After that everything is cached and starts quickly. Expect roughly 5–20 seconds of
-analysis per recording on a laptop, and longer with bigger Whisper models.
+```bash
+git clone https://github.com/filtercoffeeway/talkbetter.git && cd talkbetter
+sudo ./deploy/pi/install.sh
+sudo nano /etc/talkbetter/env          # add the keys
+sudo systemctl restart talkbetter
+```
+
+The script installs the packages, builds the web UI, and runs everything as the
+`talkbetter.service` systemd service (code in `/opt/talkbetter`, keys in
+`/etc/talkbetter/env`, history in `/var/lib/talkbetter`). With
+[Tailscale](https://tailscale.com) installed it also publishes the app over HTTPS
+on your tailnet, e.g. `https://<pi>.<tailnet>.ts.net`, so you can practise from your
+phone. HTTPS matters: browsers only allow the microphone on HTTPS pages (or
+localhost). If that step fails, turn on HTTPS certificates in the Tailscale admin
+console (DNS page) and run `sudo tailscale serve --bg 8300`.
+
+Update: `git pull && sudo ./deploy/pi/install.sh`. Logs: `journalctl -u talkbetter -f`.
 
 ---
 
@@ -115,11 +128,11 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 
 | Setting | Default | What it does |
 |---|---|---|
+| `GROQ_API_KEY` | *(empty)* | Required. Speech-to-text (Whisper hosted by Groq). |
+| `GROQ_WHISPER_MODEL` | `whisper-large-v3-turbo` | `whisper-large-v3` is a little more accurate and costs more. |
 | `ANTHROPIC_API_KEY` | *(empty)* | Turns on grammar, clarity, confidence and structure feedback. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | `claude-haiku-4-5` is cheaper and faster; Sonnet judges more reliably. |
-| `TRANSCRIPTION_PROVIDER` | `local` | `local` runs Whisper on this machine. `groq` (needs `GROQ_API_KEY`) uses Whisper hosted by Groq: fast, costs cents a month, and suits low-power hosts like a Raspberry Pi. |
-| `WHISPER_MODEL` | `small` | Local only. `base` is faster; `large-v3` is the most accurate but slow on CPU. |
-| `PRONUNCIATION_PROVIDER` | `local` | `local` judges how *American* you sound. `azure` (needs `AZURE_SPEECH_KEY`/`REGION`) judges how *understandable* you are and is much more lenient about accent. |
+| `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | *(empty)* | Turns on accent scoring for read-aloud practice. |
 | `SAVE_RECORDINGS` | `false` | Keep read-aloud audio in `data/recordings/` for replaying or re-scoring. |
 
 > 💡 **Doing the 30-day program?** Choose your models before Day 1 and keep them. Changing a model changes how scores are calculated, which makes your trend harder to compare.
@@ -128,11 +141,10 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 
 ## Privacy
 
-- **Audio never leaves your machine** with the default settings. Transcription and accent scoring are local.
-- With an Anthropic key, the **transcript text** (not audio) is sent to the Claude API for feedback.
-- With `TRANSCRIPTION_PROVIDER=groq`, recorded **audio** is sent to Groq.
-- With `PRONUNCIATION_PROVIDER=azure`, read-aloud **audio** is sent to Azure.
-- Your history is stored locally in `data/talkbetter.db` (SQLite). It is gitignored, as are `backend/.env` and `data/recordings/`.
+- Recorded **audio** is sent to Groq for transcription.
+- Read-aloud **audio** is also sent to Azure for accent scoring.
+- The **transcript text** (not audio) is sent to the Claude API for feedback.
+- Your history is stored locally in `data/talkbetter.db` (SQLite; `/var/lib/talkbetter` on a Pi). It is gitignored, as are `backend/.env` and `data/recordings/`.
 
 ---
 
@@ -140,12 +152,12 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 
 | Problem | Fix |
 |---|---|
-| No microphone prompt, or recording fails | Use Chrome or Edge on `http://localhost:5173`, and check the browser's site permissions for the microphone. |
-| No "American accent" section | Install `espeak-ng` and `ffmpeg`, then `./restart.sh`. The backend's startup lines in `backend.log` show whether each part is ON. |
+| No microphone prompt, or recording fails | Use `http://localhost:5173` or an HTTPS address (a plain `http://` address to another machine can't use the mic), and check the browser's site permissions. |
+| "Transcription is not configured" | Add `GROQ_API_KEY` and restart. The backend's startup lines (`backend.log`, or `journalctl -u talkbetter` on a Pi) show whether each part is ON. |
+| No "American accent" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
 | No grammar or confidence feedback | Add `ANTHROPIC_API_KEY` to `backend/.env` and restart. |
 | "TalkBetter is already running" | `./stop.sh`, then `./start.sh`. |
 | Port 8000 or 5173 already in use | Find what's using it with `lsof -i :8000` (or `:5173`) and stop it. |
-| The first analysis takes minutes | Models are downloading; this only happens once (see above). |
 
 **Start the 30-day program over** (keeps your profile, erases its results):
 
@@ -188,11 +200,12 @@ cd frontend && npm run build
 | `backend/app/routers/` | `analysis` (`POST /api/analyze`), `program`, `history`, `profiles` |
 | `backend/app/services/program_content.py` | The 30-day curriculum: edit text freely, but keep day numbers and activity ids |
 | `backend/app/services/program.py` | Program scoring and progress |
-| `backend/app/services/` | transcription (`local` / `groq`), fillers/pace, LLM feedback, pronunciation (`local` / `azure`) |
+| `backend/app/services/` | transcription (Groq), fillers/pace, LLM feedback (Claude), pronunciation (Azure); each behind one dispatch function |
+| `deploy/pi/` | Raspberry Pi install script and systemd unit |
 | `frontend/src/` | React + Vite UI (`components/Program.jsx` is the 30-day view) |
 | `docs/spec.html` | Detailed design spec and API reference |
 
-**Tech stack:** React + Vite · FastAPI · faster-whisper · wav2vec2 + espeak-ng · Claude API · SQLite · Chart.js
+**Tech stack:** React + Vite · FastAPI · Groq Whisper API · Claude API · Azure Speech · SQLite · Chart.js
 
 ---
 

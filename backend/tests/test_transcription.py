@@ -78,3 +78,9 @@ def test_groq_parses_sdk_model_extras_and_missing_duration():
     t = transcription_groq._to_transcript(result)
     assert len(t.words) == 7
     assert t.duration_sec == 3.7   # falls back to the last segment/word end
+
+
+def test_analyze_without_transcription_key_returns_503(client):
+    r = client.post("/api/analyze", files={"audio": ("a.webm", b"x", "audio/webm")})
+    assert r.status_code == 503
+    assert "GROQ_API_KEY" in r.json()["detail"]

@@ -5,21 +5,13 @@ python-multipart>=0.0.9        # multipart form uploads (audio files)
 pydantic>=2.9.2
 pydantic-settings>=2.5.2       # .env loading via BaseSettings
 
-# --- Phase 1: transcription + pace/filler (local, no API key) ---
-# TRANSCRIPTION_PROVIDER=local (default): Whisper on this machine
-faster-whisper>=1.1.0          # local Whisper, word-level timestamps
-# TRANSCRIPTION_PROVIDER=groq: Whisper hosted by Groq (needs GROQ_API_KEY)
+# --- Phase 1: transcription (Whisper hosted by Groq; needs GROQ_API_KEY) ---
 groq>=1.0.0
 
-# --- Phase 2: grammar + clarity feedback (LLM) ---
-anthropic>=0.39.0              # default LLM provider (Claude); swappable
-# openai>=1.51.0               # uncomment if switching LLM_PROVIDER=openai
+# --- Phase 2: grammar + clarity feedback (Claude; needs ANTHROPIC_API_KEY) ---
+anthropic>=0.39.0
 
-# --- Phase 3: American-accent scoring (PRONUNCIATION_PROVIDER) ---
-# local (default): wav2vec2 phoneme model; also needs `espeak-ng` on the host
-torch>=2.6
-transformers>=4.45
-# azure: Azure Pronunciation Assessment (needs AZURE_SPEECH_KEY/REGION)
+# --- Phase 3: American-accent scoring (Azure; needs AZURE_SPEECH_KEY/REGION) ---
 azure-cognitiveservices-speech>=1.40.0
 
 # --- Utilities ---

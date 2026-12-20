@@ -7,32 +7,27 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db import init_db
 from app.routers import analysis, history, profiles, program
-from app.services import pronunciation, transcription
+from app.services import llm_feedback, pronunciation, transcription
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
-    llm_key = settings.anthropic_api_key if settings.llm_provider == "anthropic" else settings.openai_api_key
-    stt_off_hint = (
-        "set GROQ_API_KEY in backend/.env"
-        if settings.transcription_provider == "groq"
-        else "pip install faster-whisper"
-    )
-    stt_state = "ON " if transcription.is_available() else "OFF — " + stt_off_hint
-    print(f"  Phase 1 (transcription/pace):  {stt_state} [{transcription.describe()}]")
-    print(f"  Phase 2 (grammar/clarity LLM): {'ON ' if llm_key else 'OFF — set ANTHROPIC_API_KEY in backend/.env'}")
-    accent_off_hint = (
-        "set AZURE_SPEECH_KEY/REGION in backend/.env"
-        if settings.pronunciation_provider == "azure"
-        else "install espeak-ng (and ffmpeg)"
-    )
-    label = f"Phase 3 (accent/{settings.pronunciation_provider}):".ljust(31)
-    print(f"  {label}{'ON ' if pronunciation.is_available() else 'OFF — ' + accent_off_hint}")
+    def line(label: str, on: bool, detail: str, hint: str) -> None:
+        state = "ON " if on else f"OFF — {hint}"
+        print(f"  {label.ljust(31)}{state} [{detail}]")
+
+    line("Phase 1 (transcription/pace):", transcription.is_available(),
+         transcription.describe(), "set GROQ_API_KEY in backend/.env")
+    line("Phase 2 (grammar/clarity LLM):", llm_feedback.is_available(),
+         settings.anthropic_model, "set ANTHROPIC_API_KEY in backend/.env")
+    line("Phase 3 (accent):", pronunciation.is_available(),
+         settings.pronunciation_provider, "set AZURE_SPEECH_KEY/REGION in backend/.env")
     yield
 
 
@@ -54,3 +49,10 @@ app.include_router(program.router, prefix="/api")
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+# Serve the built frontend (frontend/dist, from `npm run build`) on the same
+# origin as the API, so one process serves everything on a host like the Pi.
+# In development the Vite dev server serves the frontend instead.
+if settings.frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

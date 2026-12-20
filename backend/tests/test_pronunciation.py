@@ -18,14 +18,6 @@ def test_azure_needs_key_and_region():
         assert pronunciation.is_available()
 
 
-def test_local_needs_espeak():
-    with (
-        _settings(pronunciation_provider="local"),
-        patch("app.services.pronunciation.shutil.which", return_value=None),
-    ):
-        assert not pronunciation.is_available()
-
-
 def test_unknown_provider_is_unavailable_and_rejected():
     with _settings(pronunciation_provider="nope"):
         assert not pronunciation.is_available()
@@ -35,8 +27,8 @@ def test_unknown_provider_is_unavailable_and_rejected():
 
 def test_assess_dispatches_to_configured_provider():
     with (
-        _settings(pronunciation_provider="local"),
-        patch("app.services.pronunciation_local.assess", return_value="local-report") as local,
+        _settings(pronunciation_provider="azure"),
+        patch("app.services.pronunciation_azure.assess", return_value="azure-report") as azure,
     ):
-        assert pronunciation.assess(b"audio", "hello", ".wav") == "local-report"
-    local.assert_called_once_with(b"audio", "hello", ".wav")
+        assert pronunciation.assess(b"audio", "hello", ".wav") == "azure-report"
+    azure.assert_called_once_with(b"audio", "hello", ".wav")

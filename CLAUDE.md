@@ -4,42 +4,43 @@ Read this first, then read `docs/spec.html` (open it in a browser — it's the
 authoritative, detailed build spec). This file is the quick orientation.
 
 ## What this is
-A **local** app that helps a non-native English speaker (the owner, Mahesh)
+An app that helps a non-native English speaker (the owner, Mahesh)
 improve spoken English along four axes: **filler words, speaking pace, grammar,
 clarity, and American accent**. Audio is captured in the browser and analyzed by
-a Python backend. It runs on the user's own machine.
+a Python backend. It runs on the owner's machine or a Raspberry Pi (`deploy/pi/`);
+there are **no local models** — speech-to-text, feedback and accent scoring are cloud APIs.
 
 ## Current status
-**Scaffolded, not yet implemented.** The structure, config, API contract, and
-stub modules exist. Every service module raises `NotImplementedError` with a
-docstring describing what to build. Implement in phase order.
+**Built and in use.** All four phases and the 30-day program are implemented and tested
+(`cd backend && python -m pytest`). Runs as a service on a PiFleet Pi.
 
 ## Tech stack
 - **Frontend:** React + Vite (`frontend/`). Mic capture via browser `MediaRecorder`.
 - **Backend:** FastAPI + Uvicorn (`backend/`).
-- **Transcription:** `faster-whisper` (local, no key) by default (`TRANSCRIPTION_PROVIDER=local`);
-  **Groq-hosted Whisper** swappable (`TRANSCRIPTION_PROVIDER=groq`, needs `GROQ_API_KEY`) — Phase 1.
-- **Grammar/clarity:** LLM, default **Claude** (`LLM_PROVIDER=anthropic`), OpenAI swappable — Phase 2.
-- **Accent:** local wav2vec2 phoneme model + `espeak-ng` by default (`PRONUNCIATION_PROVIDER=local`, no key);
-  **Azure Pronunciation Assessment** swappable (`PRONUNCIATION_PROVIDER=azure`) — Phase 3.
-- **ffmpeg** must be on the host for audio transcode; **espeak-ng** for local accent scoring.
+- **Transcription:** **Groq-hosted Whisper** (`TRANSCRIPTION_PROVIDER=groq`, needs `GROQ_API_KEY`) — Phase 1.
+- **Grammar/clarity:** **Claude** (`LLM_PROVIDER=anthropic`, needs `ANTHROPIC_API_KEY`) — Phase 2.
+- **Accent:** **Azure Pronunciation Assessment** (`PRONUNCIATION_PROVIDER=azure`, needs key + region) — Phase 3.
+- Local providers (faster-whisper, wav2vec2 + espeak-ng) and the OpenAI LLM path were removed
+  (Dec 2026) so the backend fits a Pi; they are in git history if ever needed.
+- **ffmpeg** must be on the host (audio transcode for Azure).
 
 ## Build phases (do in order; each has acceptance criteria in spec.html)
-1. **Phase 1 — Transcription + pace + fillers.** Local, no API keys. First working loop.
+1. **Phase 1 — Transcription + pace + fillers.** Needs a Groq key. First working loop.
 2. **Phase 2 — Grammar + clarity.** Needs an LLM key.
-3. **Phase 3 — American accent.** Reference-based (user reads a sentence). Local by default; Azure optional.
+3. **Phase 3 — American accent.** Reference-based (user reads a sentence). Azure.
 4. **Phase 4 — Progress tracking & polish.** Optional; SQLite history + charts.
 
 ## Where things live
 - API contract / response shapes: `backend/app/models/schemas.py` (single source of truth).
 - Endpoint orchestration: `backend/app/routers/analysis.py` (`POST /api/analyze`).
 - Services: `backend/app/services/{transcription,filler_pace,llm_feedback,pronunciation}.py`
-  (`transcription.py` dispatches to `transcription_local.py` / `transcription_groq.py`;
-  `pronunciation.py` dispatches to `pronunciation_local.py` / `pronunciation_azure.py`).
+  (`transcription.py` dispatches to `transcription_groq.py`; `pronunciation.py` to `pronunciation_azure.py`).
 - Config (reads `.env`): `backend/app/config.py`; template in `backend/.env.example`.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
-  (`services/recordings.py`); `python -m scripts.compare_providers` (from `backend/`) re-scores them
-  with both the local and Azure providers side by side.
+  (`services/recordings.py`).
+- Pi deploy: `deploy/pi/install.sh` (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,
+  data in `/var/lib/talkbetter`, `talkbetter.service` on 127.0.0.1:8300, HTTPS via `tailscale serve`).
+  The backend serves the built frontend (`frontend/dist`) on the same origin when it exists.
 - Frontend entry: `frontend/src/App.jsx` (has both "free speaking" and "accent practice" modes).
 - **Phase 4 (built): profiles + progress.** SQLite layer `backend/app/db.py` (stdlib `sqlite3`, DB at
   `data/talkbetter.db`, gitignored); persistence/queries `backend/app/services/storage.py`; endpoints
