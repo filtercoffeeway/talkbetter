@@ -100,7 +100,21 @@ Logs go to `backend.log` and `frontend.log` in the repo root.
 
 ## Run it on a Raspberry Pi
 
-Nothing heavy runs locally, so a Pi 4 is plenty. On the Pi (64-bit Pi OS):
+Nothing heavy runs locally, so a Pi 4 is plenty (64-bit Pi OS).
+
+**From your laptop, in one go** (the Pi needs no GitHub access):
+
+```bash
+git clone https://github.com/filtercoffeeway/talkbetter.git && cd talkbetter
+./deploy/pi/deploy.sh echo        # any ssh host or alias; defaults to echo
+```
+
+It (1) pulls `main`, copies it to the Pi and runs the installer there, (2) opens
+`/etc/talkbetter/env` in nano on the Pi for you to type the API keys, and (3)
+restarts the service, checks it and prints the HTTPS address. Rerun it for every
+update and answer `n` at the keys step.
+
+**Or on the Pi itself:**
 
 ```bash
 git clone https://github.com/filtercoffeeway/talkbetter.git && cd talkbetter
@@ -118,7 +132,7 @@ phone. HTTPS matters: browsers only allow the microphone on HTTPS pages (or
 localhost). If that step fails, turn on HTTPS certificates in the Tailscale admin
 console (DNS page) and run `sudo tailscale serve --bg 8300`.
 
-Update: `git pull && sudo ./deploy/pi/install.sh`. Logs: `journalctl -u talkbetter -f`.
+Update: `./deploy/pi/deploy.sh` from the laptop, or `git pull && sudo ./deploy/pi/install.sh` on the Pi. Logs: `journalctl -u talkbetter -f`.
 
 ---
 

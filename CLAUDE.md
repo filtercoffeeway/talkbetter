@@ -38,7 +38,7 @@ there are **no local models** — speech-to-text, feedback and accent scoring ar
 - Config (reads `.env`): `backend/app/config.py`; template in `backend/.env.example`.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
   (`services/recordings.py`).
-- Pi deploy: `deploy/pi/install.sh` (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,
+- Pi deploy: `deploy/pi/deploy.sh [host]` from a laptop (rsync + install + key edit + check), or `deploy/pi/install.sh` on the Pi (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,
   data in `/var/lib/talkbetter`, `talkbetter.service` on 127.0.0.1:8300, HTTPS via `tailscale serve`).
   The backend serves the built frontend (`frontend/dist`) on the same origin when it exists.
 - Frontend entry: `frontend/src/App.jsx` (has both "free speaking" and "accent practice" modes).
