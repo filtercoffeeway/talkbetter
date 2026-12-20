@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     save_recordings: bool = False
     recordings_dir: Path = _REPO_ROOT / "data" / "recordings"
 
-    # Whisper (Phase 1)
+    # Transcription (Phase 1)
+    transcription_provider: str = "local"    # "local" | "groq"
+    # Groq provider: Whisper hosted by Groq
+    groq_api_key: str = ""
+    groq_whisper_model: str = "whisper-large-v3-turbo"
+    # Local provider: faster-whisper
     whisper_model: str = "small"
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"

@@ -36,7 +36,7 @@ Your history across all sessions: pace, fillers, clarity and pronunciation over 
 
 | Feedback | How | Needs |
 |---|---|---|
-| Transcript, words per minute, long pauses | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), locally | nothing |
+| Transcript, words per minute, long pauses | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), locally (or the same Whisper hosted by [Groq](https://groq.com)) | nothing (Groq: API key) |
 | Filler words ("um", "like", "you know", …) | local counting on the transcript | nothing |
 | American accent (per word and per sound) | a local phoneme model (wav2vec2) compared with American pronunciations from espeak-ng | `espeak-ng`, `ffmpeg` |
 | Grammar you can hear, clarity | Claude | Anthropic API key |
@@ -117,7 +117,8 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 |---|---|---|
 | `ANTHROPIC_API_KEY` | *(empty)* | Turns on grammar, clarity, confidence and structure feedback. |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | `claude-haiku-4-5` is cheaper and faster; Sonnet judges more reliably. |
-| `WHISPER_MODEL` | `small` | `base` is faster; `large-v3` is the most accurate but slow on CPU. |
+| `TRANSCRIPTION_PROVIDER` | `local` | `local` runs Whisper on this machine. `groq` (needs `GROQ_API_KEY`) uses Whisper hosted by Groq: fast, costs cents a month, and suits low-power hosts like a Raspberry Pi. |
+| `WHISPER_MODEL` | `small` | Local only. `base` is faster; `large-v3` is the most accurate but slow on CPU. |
 | `PRONUNCIATION_PROVIDER` | `local` | `local` judges how *American* you sound. `azure` (needs `AZURE_SPEECH_KEY`/`REGION`) judges how *understandable* you are and is much more lenient about accent. |
 | `SAVE_RECORDINGS` | `false` | Keep read-aloud audio in `data/recordings/` for replaying or re-scoring. |
 
@@ -129,6 +130,7 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 
 - **Audio never leaves your machine** with the default settings. Transcription and accent scoring are local.
 - With an Anthropic key, the **transcript text** (not audio) is sent to the Claude API for feedback.
+- With `TRANSCRIPTION_PROVIDER=groq`, recorded **audio** is sent to Groq.
 - With `PRONUNCIATION_PROVIDER=azure`, read-aloud **audio** is sent to Azure.
 - Your history is stored locally in `data/talkbetter.db` (SQLite). It is gitignored, as are `backend/.env` and `data/recordings/`.
 
@@ -186,7 +188,7 @@ cd frontend && npm run build
 | `backend/app/routers/` | `analysis` (`POST /api/analyze`), `program`, `history`, `profiles` |
 | `backend/app/services/program_content.py` | The 30-day curriculum: edit text freely, but keep day numbers and activity ids |
 | `backend/app/services/program.py` | Program scoring and progress |
-| `backend/app/services/` | transcription, fillers/pace, LLM feedback, pronunciation (`local` / `azure`) |
+| `backend/app/services/` | transcription (`local` / `groq`), fillers/pace, LLM feedback, pronunciation (`local` / `azure`) |
 | `frontend/src/` | React + Vite UI (`components/Program.jsx` is the 30-day view) |
 | `docs/spec.html` | Detailed design spec and API reference |
 

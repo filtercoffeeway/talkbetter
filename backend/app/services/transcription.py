@@ -1,60 +1,51 @@
-"""Phase 1 — Speech-to-text with faster-whisper (local, no API key)."""
+"""Phase 1 — Speech-to-text, dispatched by TRANSCRIPTION_PROVIDER.
+
+  local -> transcription_local  (faster-whisper on this machine; no key)
+  groq  -> transcription_groq   (Whisper hosted by Groq; needs GROQ_API_KEY)
+
+Both return the same Transcript (text + word timings + duration), so switching
+is a config change only.
+"""
 from __future__ import annotations
 
-import tempfile
-from pathlib import Path
-
-from faster_whisper import WhisperModel
+import importlib.util
 
 from app.config import settings
-from app.models.schemas import Transcript, WordTiming
-
-_model: WhisperModel | None = None
+from app.models.schemas import Transcript
 
 # Whisper is trained on cleaned-up subtitles, so it quietly drops "um"/"uh" —
 # exactly what filler tracking needs to see. A disfluent prompt nudges it to
-# transcribe verbatim.
-_VERBATIM_PROMPT = "Umm, so, uh, I was like, you know, hmm, thinking that, uh, we could"
+# transcribe verbatim. Shared by every Whisper-based provider.
+VERBATIM_PROMPT = "Umm, so, uh, I was like, you know, hmm, thinking that, uh, we could"
 
 
-def _get_model() -> WhisperModel:
-    global _model
-    if _model is None:
-        _model = WhisperModel(
-            settings.whisper_model,
-            device=settings.whisper_device,
-            compute_type=settings.whisper_compute_type,
-        )
-    return _model
+def is_available() -> bool:
+    """True when the configured provider has what it needs to run."""
+    provider = settings.transcription_provider
+    if provider == "groq":
+        return bool(settings.groq_api_key)
+    if provider == "local":
+        return importlib.util.find_spec("faster_whisper") is not None
+    return False
+
+
+def describe() -> str:
+    """Short label for the startup banner, e.g. 'groq/whisper-large-v3-turbo'."""
+    provider = settings.transcription_provider
+    if provider == "groq":
+        return f"groq/{settings.groq_whisper_model}"
+    if provider == "local":
+        return f"local/whisper-{settings.whisper_model}"
+    return provider
 
 
 def transcribe(audio_bytes: bytes, filename: str | None = None) -> Transcript:
-    """Transcribe audio bytes to text + word timings via faster-whisper."""
-    suffix = Path(filename).suffix if filename else ".webm"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-        tmp.write(audio_bytes)
-        tmp_path = tmp.name
-
-    try:
-        model = _get_model()
-        segments, info = model.transcribe(
-            tmp_path,
-            word_timestamps=True,
-            vad_filter=True,
-            initial_prompt=_VERBATIM_PROMPT,
-        )
-        words: list[WordTiming] = []
-        text_parts: list[str] = []
-        for seg in segments:
-            text_parts.append(seg.text.strip())
-            if seg.words:
-                for w in seg.words:
-                    words.append(WordTiming(word=w.word.strip(), start=w.start, end=w.end))
-    finally:
-        Path(tmp_path).unlink(missing_ok=True)
-
-    return Transcript(
-        text=" ".join(text_parts),
-        words=words,
-        duration_sec=info.duration,
-    )
+    """Transcribe audio bytes to text + word timings."""
+    provider = settings.transcription_provider
+    if provider == "groq":
+        from app.services import transcription_groq as impl
+    elif provider == "local":
+        from app.services import transcription_local as impl
+    else:
+        raise ValueError(f"Unknown TRANSCRIPTION_PROVIDER: {provider!r}")
+    return impl.transcribe(audio_bytes, filename)

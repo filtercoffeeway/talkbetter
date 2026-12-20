@@ -6,7 +6,10 @@ pydantic>=2.9.2
 pydantic-settings>=2.5.2       # .env loading via BaseSettings
 
 # --- Phase 1: transcription + pace/filler (local, no API key) ---
+# TRANSCRIPTION_PROVIDER=local (default): Whisper on this machine
 faster-whisper>=1.1.0          # local Whisper, word-level timestamps
+# TRANSCRIPTION_PROVIDER=groq: Whisper hosted by Groq (needs GROQ_API_KEY)
+groq>=1.0.0
 
 # --- Phase 2: grammar + clarity feedback (LLM) ---
 anthropic>=0.39.0              # default LLM provider (Claude); swappable

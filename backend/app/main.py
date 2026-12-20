@@ -11,14 +11,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import init_db
 from app.routers import analysis, history, profiles, program
-from app.services import pronunciation
+from app.services import pronunciation, transcription
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
     llm_key = settings.anthropic_api_key if settings.llm_provider == "anthropic" else settings.openai_api_key
-    print(f"  Phase 1 (transcription/pace):  ON  [whisper={settings.whisper_model}]")
+    stt_off_hint = (
+        "set GROQ_API_KEY in backend/.env"
+        if settings.transcription_provider == "groq"
+        else "pip install faster-whisper"
+    )
+    stt_state = "ON " if transcription.is_available() else "OFF — " + stt_off_hint
+    print(f"  Phase 1 (transcription/pace):  {stt_state} [{transcription.describe()}]")
     print(f"  Phase 2 (grammar/clarity LLM): {'ON ' if llm_key else 'OFF — set ANTHROPIC_API_KEY in backend/.env'}")
     accent_off_hint = (
         "set AZURE_SPEECH_KEY/REGION in backend/.env"

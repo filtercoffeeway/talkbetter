@@ -17,7 +17,8 @@ docstring describing what to build. Implement in phase order.
 ## Tech stack
 - **Frontend:** React + Vite (`frontend/`). Mic capture via browser `MediaRecorder`.
 - **Backend:** FastAPI + Uvicorn (`backend/`).
-- **Transcription:** `faster-whisper` (local, no key) — Phase 1.
+- **Transcription:** `faster-whisper` (local, no key) by default (`TRANSCRIPTION_PROVIDER=local`);
+  **Groq-hosted Whisper** swappable (`TRANSCRIPTION_PROVIDER=groq`, needs `GROQ_API_KEY`) — Phase 1.
 - **Grammar/clarity:** LLM, default **Claude** (`LLM_PROVIDER=anthropic`), OpenAI swappable — Phase 2.
 - **Accent:** local wav2vec2 phoneme model + `espeak-ng` by default (`PRONUNCIATION_PROVIDER=local`, no key);
   **Azure Pronunciation Assessment** swappable (`PRONUNCIATION_PROVIDER=azure`) — Phase 3.
@@ -33,7 +34,8 @@ docstring describing what to build. Implement in phase order.
 - API contract / response shapes: `backend/app/models/schemas.py` (single source of truth).
 - Endpoint orchestration: `backend/app/routers/analysis.py` (`POST /api/analyze`).
 - Services: `backend/app/services/{transcription,filler_pace,llm_feedback,pronunciation}.py`
-  (`pronunciation.py` dispatches to `pronunciation_local.py` / `pronunciation_azure.py`).
+  (`transcription.py` dispatches to `transcription_local.py` / `transcription_groq.py`;
+  `pronunciation.py` dispatches to `pronunciation_local.py` / `pronunciation_azure.py`).
 - Config (reads `.env`): `backend/app/config.py`; template in `backend/.env.example`.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
   (`services/recordings.py`); `python -m scripts.compare_providers` (from `backend/`) re-scores them
@@ -61,8 +63,8 @@ docstring describing what to build. Implement in phase order.
 - Later-phase fields (`language`, `accent`) are nullable; the frontend renders only present sections,
   so a partially-built backend still works end to end.
 - Don't commit `.env` or anything under `data/recordings/` (already gitignored).
-- LLM and pronunciation providers must each stay behind a single dispatch (`llm_feedback.analyze`,
-  `pronunciation.assess`) so switching is a config change, not a code change.
+- Transcription, LLM and pronunciation providers must each stay behind a single dispatch
+  (`transcription.transcribe`, `llm_feedback.analyze`, `pronunciation.assess`) so switching is a config change, not a code change.
 
 ## Running locally
 Backend: `cd backend && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && cp .env.example .env && uvicorn app.main:app --reload`

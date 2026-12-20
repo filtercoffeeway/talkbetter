@@ -29,6 +29,8 @@ def isolate_from_local_env(tmp_path):
     with (
         patch.object(settings, "anthropic_api_key", ""),
         patch.object(settings, "openai_api_key", ""),
+        patch.object(settings, "groq_api_key", ""),
+        patch.object(settings, "transcription_provider", "local"),
         patch.object(settings, "azure_speech_key", ""),
         patch.object(settings, "azure_speech_region", ""),
         patch.object(settings, "save_recordings", False),

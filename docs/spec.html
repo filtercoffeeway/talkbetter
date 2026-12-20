@@ -109,7 +109,7 @@ except for the optional cloud calls in Phases 2–3.</p>
   <tr><td>Frontend</td><td>React + Vite</td><td>Component model gives room to extend; Vite is fast and proxies to the API in dev.</td></tr>
   <tr><td>Audio capture</td><td>Browser <code>MediaRecorder</code></td><td>Zero install, produces webm/opus blobs.</td></tr>
   <tr><td>Backend</td><td>FastAPI (Python) + Uvicorn</td><td>Async, typed, trivial file uploads, auto OpenAPI docs at <code>/docs</code>.</td></tr>
-  <tr><td>Transcription</td><td>faster-whisper</td><td>Local, free, word-level timestamps; no API key.</td></tr>
+  <tr><td>Transcription</td><td>faster-whisper (default); Groq-hosted Whisper swappable</td><td>Local, free, word-level timestamps; no API key. Groq runs the same Whisper models in the cloud for low-power hosts. Selected by <code>TRANSCRIPTION_PROVIDER</code>.</td></tr>
   <tr><td>Grammar/clarity</td><td>LLM (Claude default, OpenAI swappable)</td><td>Strong at ESL correction + structured JSON output.</td></tr>
   <tr><td>Accent</td><td>Local wav2vec2 phoneme model + espeak-ng (default); Azure Pronunciation Assessment swappable</td><td>Local needs no account or key; Azure gives more polished scores. Selected by <code>PRONUNCIATION_PROVIDER</code>.</td></tr>
   <tr><td>Audio transcode</td><td>ffmpeg</td><td>Convert webm/opus → 16kHz mono WAV for Whisper/Azure.</td></tr>
@@ -162,7 +162,7 @@ sections are non-null, so partially-built backends still work.</p>
 │       ├── config.py          # Settings (pydantic-settings, reads .env)
 │       ├── routers/analysis.py        # POST /api/analyze orchestration
 │       ├── services/
-│       │   ├── transcription.py       # Phase 1  (Whisper)        [stub]
+│       │   ├── transcription.py       # Phase 1  dispatch (local Whisper | Groq)
 │       │   ├── filler_pace.py         # Phase 1  (pure python)    [stub]
 │       │   ├── llm_feedback.py        # Phase 2  (LLM)            [stub]
 │       │   ├── pronunciation.py       # Phase 3  provider dispatch
@@ -261,6 +261,8 @@ ProgramAttempt). Day numbers and activity ids are progress keys — don't renumb
 <code>.env.example</code> → <code>.env</code> and fill in as you reach each phase.</p>
 <table>
   <tr><th>Variable</th><th>Phase</th><th>Default</th><th>Purpose</th></tr>
+  <tr><td><code>TRANSCRIPTION_PROVIDER</code></td><td>1</td><td>local</td><td>"local" (faster-whisper) or "groq"</td></tr>
+  <tr><td><code>GROQ_API_KEY</code> / <code>GROQ_WHISPER_MODEL</code></td><td>1</td><td>— / whisper-large-v3-turbo</td><td>Groq credentials and model</td></tr>
   <tr><td><code>WHISPER_MODEL</code></td><td>1</td><td>base</td><td>tiny→large-v3 (speed vs accuracy)</td></tr>
   <tr><td><code>WHISPER_DEVICE</code> / <code>WHISPER_COMPUTE_TYPE</code></td><td>1</td><td>cpu / int8</td><td>Use cuda/float16 if you have a GPU</td></tr>
   <tr><td><code>LLM_PROVIDER</code></td><td>2</td><td>anthropic</td><td>"anthropic" or "openai"</td></tr>
@@ -306,6 +308,13 @@ and filler-word breakdown. Fully local. This is the first end-to-end loop; get i
   <code>segment.words</code> → build <code>WordTiming(word, start, end)</code> list.</li>
   <li>Return <code>Transcript(text=joined, words=[...], duration_sec=info.duration)</code>.</li>
 </ul>
+<p><strong>Providers.</strong> <code>transcription.py</code> is a dispatcher on
+<code>TRANSCRIPTION_PROVIDER</code>: <code>transcription_local.py</code> is the faster-whisper
+implementation above; <code>transcription_groq.py</code> sends the uploaded bytes (webm accepted, no
+transcode) to Groq's Whisper API with <code>response_format="verbose_json"</code>,
+<code>timestamp_granularities=["word","segment"]</code> and the same verbatim prompt, and maps
+<code>words[]</code> / <code>duration</code> to the same <code>Transcript</code>. Both share
+<code>VERBATIM_PROMPT</code> so filler counts stay comparable.</p>
 
 <h3>8.2 Pace & fillers — <code>services/filler_pace.py</code></h3>
 <ul>
