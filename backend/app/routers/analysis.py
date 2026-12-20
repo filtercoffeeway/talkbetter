@@ -51,6 +51,11 @@ async def analyze(
     audio_bytes = await audio.read()
 
     # --- Phase 1 ---
+    if not transcription.is_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Transcription is not configured: set GROQ_API_KEY in backend/.env.",
+        )
     transcript = transcription.transcribe(audio_bytes, filename=audio.filename)
     pace = filler_pace.analyze(transcript)
 

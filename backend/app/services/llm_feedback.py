@@ -1,4 +1,4 @@
-"""Phase 2 — Grammar + clarity feedback via an LLM (Anthropic or OpenAI)."""
+"""Phase 2 — Grammar + clarity feedback via an LLM (Claude, dispatched by LLM_PROVIDER)."""
 from __future__ import annotations
 
 import json
@@ -108,34 +108,16 @@ def _call_anthropic(text: str, system: str, schema: type[BaseModel]) -> str:
     return msg.parsed_output.model_dump_json()
 
 
-def _call_openai(text: str, system: str, schema: type[BaseModel]) -> str:
-    import openai as _openai
-    client = _openai.OpenAI(api_key=settings.openai_api_key)
-    resp = client.chat.completions.create(
-        model=settings.openai_model,
-        max_tokens=4096,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": text},
-        ],
-    )
-    return resp.choices[0].message.content
-
-
 def _call(text: str, system: str, schema: type[BaseModel]) -> str:
     """Return the model's JSON reply as a string (schema-enforced on Anthropic)."""
-    call = _call_anthropic if settings.llm_provider == "anthropic" else _call_openai
-    return call(text, system, schema)
+    if settings.llm_provider == "anthropic":
+        return _call_anthropic(text, system, schema)
+    raise ValueError(f"Unknown LLM_PROVIDER: {settings.llm_provider!r}")
 
 
 def is_available() -> bool:
     """True when the configured provider has an API key."""
-    key = (
-        settings.anthropic_api_key
-        if settings.llm_provider == "anthropic"
-        else settings.openai_api_key
-    )
-    return bool(key)
+    return settings.llm_provider == "anthropic" and bool(settings.anthropic_api_key)
 
 
 def analyze(text: str) -> LanguageReport:

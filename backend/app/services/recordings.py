@@ -2,7 +2,7 @@
 
 Each upload is stored as `<timestamp>_<label or "accent">.<ext>` next to a
 `.txt` holding the reference sentence (label = program day +
-activity), so recordings can be replayed or re-scored later (see scripts/compare_providers.py). data/recordings/ is
+activity), so recordings can be replayed or re-scored later. data/recordings/ is
 gitignored.
 """
 from __future__ import annotations

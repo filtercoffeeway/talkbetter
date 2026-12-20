@@ -5,7 +5,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import numpy as np
 
 SAMPLE_RATE = 16_000
 
@@ -42,8 +41,3 @@ def to_wav_16k(audio_bytes: bytes, src_suffix: str) -> bytes:
     """Transcode arbitrary audio to 16kHz mono PCM WAV bytes."""
     return _ffmpeg(audio_bytes, src_suffix, ".wav", ["-f", "wav"])
 
-
-def to_pcm_16k(audio_bytes: bytes, src_suffix: str) -> np.ndarray:
-    """Decode arbitrary audio to a 16kHz mono float32 waveform in [-1, 1]."""
-    raw = _ffmpeg(audio_bytes, src_suffix, ".raw", ["-f", "f32le"])
-    return np.frombuffer(raw, dtype=np.float32)

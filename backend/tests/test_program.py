@@ -31,6 +31,7 @@ def services(pace=LONG_PACE, llm=True, accent=FAKE_ACCENT):
     """Mock every external service; yield the pronunciation.assess mock."""
     with (
         patch("app.services.transcription.transcribe", return_value=FAKE_TRANSCRIPT),
+        patch("app.services.transcription.is_available", return_value=True),
         patch("app.services.filler_pace.analyze", return_value=pace),
         patch("app.services.llm_feedback.is_available", return_value=llm),
         patch("app.services.llm_feedback.analyze", return_value=FAKE_LANGUAGE),

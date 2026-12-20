@@ -26,11 +26,9 @@ if ! command -v npm >/dev/null 2>&1; then
   missing=1
 fi
 [[ $missing -eq 1 ]] && exit 1
-for tool in ffmpeg espeak-ng; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "⚠ $tool not found — accent scoring will be skipped. Install with: $(install_hint $tool)"
-  fi
-done
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "⚠ ffmpeg not found — accent scoring will be skipped. Install with: $(install_hint ffmpeg)"
+fi
 
 # ---- Backend ----
 cd "$REPO/backend"
@@ -47,7 +45,7 @@ if [[ ! -f .env ]]; then
   echo "Created backend/.env from .env.example — add your API keys there."
 fi
 
-echo "Installing Python packages (first run downloads ~2 GB, mostly PyTorch)..."
+echo "Installing Python packages..."
 pip install -q -r requirements.txt
 
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 \

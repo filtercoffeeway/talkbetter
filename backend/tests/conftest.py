@@ -28,7 +28,8 @@ def isolate_from_local_env(tmp_path):
     """
     with (
         patch.object(settings, "anthropic_api_key", ""),
-        patch.object(settings, "openai_api_key", ""),
+        patch.object(settings, "groq_api_key", ""),
+        patch.object(settings, "transcription_provider", "groq"),
         patch.object(settings, "azure_speech_key", ""),
         patch.object(settings, "azure_speech_region", ""),
         patch.object(settings, "save_recordings", False),
@@ -103,7 +104,10 @@ FAKE_LANGUAGE = LanguageReport(
 
 @pytest.fixture()
 def mock_transcribe():
-    with patch("app.services.transcription.transcribe", return_value=FAKE_TRANSCRIPT) as m:
+    with (
+        patch("app.services.transcription.transcribe", return_value=FAKE_TRANSCRIPT) as m,
+        patch("app.services.transcription.is_available", return_value=True),
+    ):
         yield m
 
 
