@@ -78,7 +78,7 @@ Put them in `backend/.env`, then restart with `./restart.sh`:
 
 ```bash
 GROQ_API_KEY=gsk_...            # required: console.groq.com/keys
-ANTHROPIC_API_KEY=sk-ant-...    # grammar, clarity, confidence, structure: console.anthropic.com
+ANTHROPIC_API_KEY=sk-ant-...    # grammar, clarity, confidence, structure: platform.claude.com → API keys
 AZURE_SPEECH_KEY=...            # accent scoring: an Azure "Speech" resource (free F0 tier is enough)
 AZURE_SPEECH_REGION=eastus
 ```
@@ -129,8 +129,9 @@ The script installs the packages, builds the web UI, and runs everything as the
 [Tailscale](https://tailscale.com) installed it also publishes the app over HTTPS
 on your tailnet, e.g. `https://<pi>.<tailnet>.ts.net`, so you can practise from your
 phone. HTTPS matters: browsers only allow the microphone on HTTPS pages (or
-localhost). If that step fails, turn on HTTPS certificates in the Tailscale admin
-console (DNS page) and run `sudo tailscale serve --bg 8300`.
+localhost). The first time, Tailscale may print a link to enable Serve on your
+tailnet: open it, approve, and rerun the script (or turn on HTTPS certificates in
+the Tailscale admin console, DNS page).
 
 Update: `./deploy/pi/deploy.sh` from the laptop, or `git pull && sudo ./deploy/pi/install.sh` on the Pi. Logs: `journalctl -u talkbetter -f`.
 
@@ -138,14 +139,14 @@ Update: `./deploy/pi/deploy.sh` from the laptop, or `git pull && sudo ./deploy/p
 
 ## Configuration
 
-All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.example) for the full list with comments.
+All settings live in `backend/.env` (on a Pi: `/etc/talkbetter/env`). See [`backend/.env.example`](backend/.env.example) for the full list with comments.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `GROQ_API_KEY` | *(empty)* | Required. Speech-to-text (Whisper hosted by Groq). |
 | `GROQ_WHISPER_MODEL` | `whisper-large-v3-turbo` | `whisper-large-v3` is a little more accurate and costs more. |
 | `ANTHROPIC_API_KEY` | *(empty)* | Turns on grammar, clarity, confidence and structure feedback. |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | `claude-haiku-4-5` is cheaper and faster; Sonnet judges more reliably. |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | `claude-haiku-5-5` is cheaper and faster; Sonnet judges more reliably. |
 | `AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION` | *(empty)* | Turns on accent scoring for read-aloud practice. |
 | `SAVE_RECORDINGS` | `false` | Keep read-aloud audio in `data/recordings/` for replaying or re-scoring. |
 
@@ -169,7 +170,7 @@ All settings live in `backend/.env`. See [`backend/.env.example`](backend/.env.e
 | No microphone prompt, or recording fails | Use `http://localhost:5173` or an HTTPS address (a plain `http://` address to another machine can't use the mic), and check the browser's site permissions. |
 | "Transcription is not configured" | Add `GROQ_API_KEY` and restart. The backend's startup lines (`backend.log`, or `journalctl -u talkbetter` on a Pi) show whether each part is ON. |
 | No "American accent" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
-| No grammar or confidence feedback | Add `ANTHROPIC_API_KEY` to `backend/.env` and restart. |
+| No grammar or confidence feedback | Add `ANTHROPIC_API_KEY` (to `backend/.env`, or `/etc/talkbetter/env` on a Pi) and restart. |
 | "TalkBetter is already running" | `./stop.sh`, then `./start.sh`. |
 | Port 8000 or 5173 already in use | Find what's using it with `lsof -i :8000` (or `:5173`) and stop it. |
 
