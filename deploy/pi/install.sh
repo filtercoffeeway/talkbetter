@@ -21,9 +21,11 @@ ENV_FILE=/etc/talkbetter/env
 DATA=/var/lib/talkbetter
 PORT_DEFAULT=8300
 
-echo "==> System packages"
+echo "==> System packages (first run: several minutes)"
+export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3-venv ffmpeg nodejs npm rsync ca-certificates >/dev/null
+# Shown in full so a slow first install visibly makes progress.
+apt-get install -y -q -o Dpkg::Progress-Fancy=0 python3-venv ffmpeg nodejs npm rsync ca-certificates
 # Azure's speech SDK needs ALSA's library even for file input (renamed in Debian 13).
 apt-get install -y -qq libasound2t64 >/dev/null 2>&1 || apt-get install -y -qq libasound2 >/dev/null
 
@@ -74,12 +76,14 @@ journalctl -u talkbetter -n 20 --no-pager | grep -E "Phase [123]" || true
 
 echo "==> HTTPS on the tailnet"
 if command -v tailscale >/dev/null 2>&1; then
-  if tailscale serve --bg "$PORT" >/dev/null 2>&1; then
+  # If Serve/HTTPS is not enabled on the tailnet, tailscale prints a link to enable it
+  # and waits; show that link, and give up after 2 minutes rather than hang.
+  if timeout 120 tailscale serve --bg "$PORT"; then
     name="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
     echo "    Open https://$name on any device on your tailnet."
   else
-    echo "    'tailscale serve' failed. Enable HTTPS certificates in the Tailscale admin"
-    echo "    console (DNS page), then run: sudo tailscale serve --bg $PORT"
+    echo "    'tailscale serve' did not finish. Open the link above (or enable HTTPS"
+    echo "    certificates in the Tailscale admin console, DNS page), then rerun."
   fi
 else
   echo "    Tailscale not installed; the app is only on http://127.0.0.1:$PORT"

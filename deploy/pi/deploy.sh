@@ -68,9 +68,9 @@ echo "    Service healthy on 127.0.0.1:$PORT"
 sudo journalctl -u talkbetter -n 30 --no-pager | grep -E "Phase [123]" | tail -3 | sed 's/^.*\(Phase\)/    \1/'
 if command -v tailscale >/dev/null 2>&1; then
   if ! sudo tailscale serve status 2>/dev/null | grep -q "127.0.0.1:$PORT"; then
-    sudo tailscale serve --bg "$PORT" >/dev/null 2>&1 || {
-      echo "    'tailscale serve' failed: enable HTTPS certificates in the Tailscale admin"
-      echo "    console (DNS page), then rerun this script."
+    sudo timeout 120 tailscale serve --bg "$PORT" || {
+      echo "    'tailscale serve' did not finish: open the link above (or enable HTTPS"
+      echo "    certificates in the Tailscale admin console, DNS page), then rerun."
       exit 0
     }
   fi
