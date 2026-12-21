@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     recordings_dir: Path = _REPO_ROOT / "data" / "recordings"
     # Built frontend served by the backend when present (see main.py).
     frontend_dist: Path = _REPO_ROOT / "frontend" / "dist"
+    # Where the API keys live, only for hints in messages (the Pi service sets
+    # KEYS_FILE=/etc/talkbetter/env).
+    keys_file: str = "backend/.env"
 
     # Transcription (Phase 1)
     transcription_provider: str = "groq"     # only "groq" for now

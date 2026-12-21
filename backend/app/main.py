@@ -23,11 +23,11 @@ async def lifespan(_app: FastAPI):
         print(f"  {label.ljust(31)}{state} [{detail}]")
 
     line("Phase 1 (transcription/pace):", transcription.is_available(),
-         transcription.describe(), "set GROQ_API_KEY in backend/.env")
+         transcription.describe(), "set GROQ_API_KEY in " + settings.keys_file)
     line("Phase 2 (grammar/clarity LLM):", llm_feedback.is_available(),
-         settings.anthropic_model, "set ANTHROPIC_API_KEY in backend/.env")
+         settings.anthropic_model, "set ANTHROPIC_API_KEY in " + settings.keys_file)
     line("Phase 3 (accent):", pronunciation.is_available(),
-         settings.pronunciation_provider, "set AZURE_SPEECH_KEY/REGION in backend/.env")
+         settings.pronunciation_provider, "set AZURE_SPEECH_KEY/REGION in " + settings.keys_file)
     yield
 
 

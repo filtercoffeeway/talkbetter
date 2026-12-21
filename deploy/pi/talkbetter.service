@@ -11,6 +11,7 @@ EnvironmentFile=/etc/talkbetter/env
 Environment=DB_PATH=/var/lib/talkbetter/talkbetter.db
 Environment=RECORDINGS_DIR=/var/lib/talkbetter/recordings
 Environment=FRONTEND_DIST=/opt/talkbetter/frontend/dist
+Environment=KEYS_FILE=/etc/talkbetter/env
 ExecStart=/opt/talkbetter/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port ${APP_PORT}
 Restart=on-failure
 RestartSec=5
