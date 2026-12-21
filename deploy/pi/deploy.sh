@@ -32,6 +32,7 @@ rsync -az --delete \
   --exclude .git --exclude backend/.venv --exclude backend/.env \
   --exclude frontend/node_modules --exclude frontend/dist --exclude data/ \
   "$REPO/" "$HOST:talkbetter/"
+git rev-parse HEAD | ssh "$HOST" 'cat > talkbetter/REVISION'
 # If install.sh fails, still go on to the keys: step 3 re-checks health and shows the logs.
 ssh -t "$HOST" "cd ~/talkbetter && sudo ./deploy/pi/install.sh" || echo "    (installer reported a problem; continuing to the keys step)"
 

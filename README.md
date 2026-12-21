@@ -135,6 +135,30 @@ the Tailscale admin console, DNS page).
 
 Update: `./deploy/pi/deploy.sh` from the laptop, or `git pull && sudo ./deploy/pi/install.sh` on the Pi. Logs: `journalctl -u talkbetter -f`.
 
+### Deploy on merge (PiFleet pipeline)
+
+Once set up, merging to `main` deploys to echo by itself, so a change made in a Claude
+session on the phone ships when you merge the PR in the GitHub app:
+
+1. Pull requests run the backend tests and a web UI build on GitHub (`.github/workflows/test.yml`).
+2. A push to `main` runs `.github/workflows/deploy.yml` on the PiFleet runner on delta: the backend
+   tests again, then `deploy/ci/deploy.sh echo`. That copies the tree to echo through the PiFleet
+   deploy gate and calls `talkbetter-host backup`, `install <sha>` (venv and web UI, built as the
+   `talkbetter` user) and `restart` (fails unless `/api/health` answers and the unit stays up).
+3. A Telegram message reports the result. `[skip ci]` in the commit message skips the deploy.
+
+The pipeline can't change the unit file or the API keys, and nothing in the repo runs as root on echo.
+Key changes still go through `deploy/pi/deploy.sh` (or `sudo nano /etc/talkbetter/env` on the Pi).
+Roll back by reverting the commit on `main`; every deploy first saves the database to
+`/var/lib/talkbetter/backups/`. Check what's live: `ssh echo sudo talkbetter-host revision`.
+
+One-time setup, from the Mac in a PiFleet checkout, after the first install above:
+
+```bash
+./deploy-gate/install.sh echo talkbetter                       # gate + talkbetter-host on echo
+./runner/install_runner.sh filtercoffeeway/talkbetter echo     # a runner on delta for this repo
+```
+
 ---
 
 ## Configuration
@@ -216,7 +240,8 @@ cd frontend && npm run build
 | `backend/app/services/program_content.py` | The 30-day curriculum: edit text freely, but keep day numbers and activity ids |
 | `backend/app/services/program.py` | Program scoring and progress |
 | `backend/app/services/` | transcription (Groq), fillers/pace, LLM feedback (Claude), pronunciation (Azure); each behind one dispatch function |
-| `deploy/pi/` | Raspberry Pi install script and systemd unit |
+| `deploy/pi/` | Raspberry Pi install script and systemd unit (first install, key edits) |
+| `deploy/ci/`, `.github/workflows/` | Deploy-on-merge pipeline: tests, deploy through the PiFleet gate, Telegram |
 | `frontend/src/` | React + Vite UI (`components/Program.jsx` is the 30-day view) |
 | `docs/spec.html` | Detailed design spec and API reference |
 
