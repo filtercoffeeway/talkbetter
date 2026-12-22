@@ -7,12 +7,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db import init_db
 from app.routers import analysis, history, profiles, program
 from app.services import llm_feedback, pronunciation, transcription
+from app.static import FrontendFiles
 
 
 @asynccontextmanager
@@ -55,4 +55,4 @@ def health() -> dict:
 # origin as the API, so one process serves everything on a host like the Pi.
 # In development the Vite dev server serves the frontend instead.
 if settings.frontend_dist.is_dir():
-    app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
+    app.mount("/", FrontendFiles(directory=settings.frontend_dist, html=True), name="frontend")
