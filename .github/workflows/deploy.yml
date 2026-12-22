@@ -1,0 +1,38 @@
+# Every push to main is tested and deployed to echo, then reported on Telegram. Runs on the PiFleet runner on delta
+# (PiFleet: runner/install_runner.sh), which only accepts jobs for main; it reaches echo only through the deploy gate
+# (PiFleet: deploy-gate/, talkbetter-host). No secrets live in GitHub. "[skip ci]" in the commit message skips it.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-echo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, pifleet]
+    timeout-minutes: 30
+    env:
+      TARGET: echo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backend tests
+        id: tests
+        run: deploy/ci/test.sh
+      - name: Deploy to echo
+        id: deploy
+        run: deploy/ci/deploy.sh "$TARGET" "$GITHUB_SHA"
+      - name: Telegram
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+          TESTS: ${{ steps.tests.outcome }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+        run: deploy/ci/notify.sh

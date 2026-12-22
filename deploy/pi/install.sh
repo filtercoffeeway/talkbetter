@@ -6,7 +6,8 @@
 #   sudo ./deploy/pi/install.sh
 #
 # Layout (same pattern as the other PiFleet apps):
-#   code  /opt/talkbetter          (owned by root, read-only to the service)
+#   code  /opt/talkbetter          (owned by talkbetter, so the PiFleet deploy gate can update it as that user;
+#                                   read-only to the running service: ProtectSystem=strict in the unit)
 #   env   /etc/talkbetter/env      (API keys; root:talkbetter 640, never in git)
 #   data  /var/lib/talkbetter/     (SQLite DB + optional recordings)
 #   unit  talkbetter.service       (uvicorn on 127.0.0.1:$APP_PORT)
@@ -47,6 +48,8 @@ echo "==> Python packages"
 
 echo "==> Web UI build"
 (cd "$APP/frontend" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent)
+# Pipeline deploys (deploy/ci/deploy.sh) copy and build as talkbetter: keep everything theirs.
+chown -R talkbetter:talkbetter "$APP"
 
 echo "==> Env file"
 if [[ ! -f $ENV_FILE ]]; then

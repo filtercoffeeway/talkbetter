@@ -36,11 +36,20 @@ there are **no local models** — speech-to-text, feedback and accent scoring ar
 - Services: `backend/app/services/{transcription,filler_pace,llm_feedback,pronunciation}.py`
   (`transcription.py` dispatches to `transcription_groq.py`; `pronunciation.py` to `pronunciation_azure.py`).
 - Config (reads `.env`): `backend/app/config.py`; template in `backend/.env.example`.
+- Read-aloud headline score (`pron_score`): `backend/app/services/accent_score.py`, our own blend from Azure's raw
+  scores (weakest 20% of sounds x completeness). It measures clarity, **not** accent; the UI says "Pronunciation clarity".
+  Re-score saved audio without storing anything: `cd backend && .venv/bin/python -m scripts.rescore_recordings [name part]`.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
   (`services/recordings.py`).
 - Pi deploy: `deploy/pi/deploy.sh [host]` from a laptop (rsync + install + key edit + check), or `deploy/pi/install.sh` on the Pi (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,
   data in `/var/lib/talkbetter`, `talkbetter.service` on 127.0.0.1:8300, HTTPS via `tailscale serve`).
   The backend serves the built frontend (`frontend/dist`) on the same origin when it exists.
+- **Deploy on merge:** a push to `main` runs `.github/workflows/deploy.yml` on the PiFleet runner (delta):
+  `deploy/ci/test.sh`, then `deploy/ci/deploy.sh echo` through the PiFleet deploy gate (`talkbetter-host`
+  backup / install / restart, health-checked), then a Telegram message (`deploy/ci/notify.sh`). PRs run
+  `test.yml` on GitHub. So **merging a PR ships it**: keep `main` deployable. The pipeline never touches the
+  unit or `/etc/talkbetter/env`; those come from `deploy/pi/` (run by hand). Installed files under
+  `/opt/talkbetter` belong to the `talkbetter` user. `[skip ci]` skips a deploy; revert to roll back.
 - Frontend entry: `frontend/src/App.jsx` (has both "free speaking" and "accent practice" modes).
 - **Phase 4 (built): profiles + progress.** SQLite layer `backend/app/db.py` (stdlib `sqlite3`, DB at
   `data/talkbetter.db`, gitignored); persistence/queries `backend/app/services/storage.py`; endpoints

@@ -6,7 +6,7 @@ Content lives in ``program_content.py``; per-profile results in SQLite
 Scoring is deterministic so that a score of 70 on day 3 means the same thing as
 a 70 on day 24:
 
-* **read** activities score the pronunciation ``pron_score`` (0-100).
+* **read** activities score the pronunciation ``pron_score`` (0-100, see accent_score.py).
 * **speak** activities score a weighted composite of
     fluency   30%  — fillers/min and long pauses/min (local)
     pace      10%  — 100 inside 120-160 wpm, falling off either side (local)

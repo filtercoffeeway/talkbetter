@@ -10,6 +10,7 @@ Build order (see docs/spec.html):
   30-day program -> `program_day` + `activity_id` score the recording against
                     that day's activity (and the daily benchmark)
 """
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -27,6 +28,7 @@ from app.services import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post("/analyze", response_model=AnalysisResponse)
@@ -78,7 +80,13 @@ async def analyze(
         label = f"day{program_day:02d}-{activity_id}" if activity else None
         recordings.save(audio_bytes, src_suffix, reference_text, label)
     if reference_text and pronunciation.is_available():
-        response.accent = pronunciation.assess(audio_bytes, reference_text, src_suffix)
+        # Fail the request rather than save it without a score: only the first
+        # benchmark take of the day is stored, so the user must be able to retry.
+        try:
+            response.accent = pronunciation.assess(audio_bytes, reference_text, src_suffix)
+        except pronunciation.PronunciationError as exc:
+            logger.warning("Accent scoring failed: %s", exc)
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     # --- Phase 4: persist the session for progress tracking ---
     # Optional: free-standing one-off analyses (no profile) still work.

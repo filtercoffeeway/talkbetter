@@ -39,7 +39,7 @@ Your history across all sessions: pace, fillers, clarity and pronunciation over 
 |---|---|---|
 | Transcript, words per minute, long pauses | Whisper hosted by [Groq](https://groq.com) | Groq API key |
 | Filler words ("um", "like", "you know", …) | counted on the transcript | Groq API key |
-| American accent (per word and per sound) | [Azure Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment) | Azure Speech key + region, `ffmpeg` |
+| Pronunciation clarity (per word and per sound) | [Azure Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment) | Azure Speech key + region, `ffmpeg` |
 | Grammar you can hear, clarity | Claude | Anthropic API key |
 | Confidence, structure (thought process), vocabulary, and a "say it like this" rewrite | Claude, scored against a fixed rubric | Anthropic API key |
 
@@ -135,6 +135,30 @@ the Tailscale admin console, DNS page).
 
 Update: `./deploy/pi/deploy.sh` from the laptop, or `git pull && sudo ./deploy/pi/install.sh` on the Pi. Logs: `journalctl -u talkbetter -f`.
 
+### Deploy on merge (PiFleet pipeline)
+
+Once set up, merging to `main` deploys to echo by itself, so a change made in a Claude
+session on the phone ships when you merge the PR in the GitHub app:
+
+1. Pull requests run the backend tests and a web UI build on GitHub (`.github/workflows/test.yml`).
+2. A push to `main` runs `.github/workflows/deploy.yml` on the PiFleet runner on delta: the backend
+   tests again, then `deploy/ci/deploy.sh echo`. That copies the tree to echo through the PiFleet
+   deploy gate and calls `talkbetter-host backup`, `install <sha>` (venv and web UI, built as the
+   `talkbetter` user) and `restart` (fails unless `/api/health` answers and the unit stays up).
+3. A Telegram message reports the result. `[skip ci]` in the commit message skips the deploy.
+
+The pipeline can't change the unit file or the API keys, and nothing in the repo runs as root on echo.
+Key changes still go through `deploy/pi/deploy.sh` (or `sudo nano /etc/talkbetter/env` on the Pi).
+Roll back by reverting the commit on `main`; every deploy first saves the database to
+`/var/lib/talkbetter/backups/`. Check what's live: `ssh echo sudo talkbetter-host revision`.
+
+One-time setup, from the Mac in a PiFleet checkout, after the first install above:
+
+```bash
+./deploy-gate/install.sh echo talkbetter                       # gate + talkbetter-host on echo
+./runner/install_runner.sh filtercoffeeway/talkbetter echo     # a runner on delta for this repo
+```
+
 ---
 
 ## Configuration
@@ -169,7 +193,7 @@ All settings live in `backend/.env` (on a Pi: `/etc/talkbetter/env`). See [`back
 |---|---|
 | No microphone prompt, or recording fails | Use `http://localhost:5173` or an HTTPS address (a plain `http://` address to another machine can't use the mic), and check the browser's site permissions. |
 | "Transcription is not configured" | Add `GROQ_API_KEY` and restart. The backend's startup lines (`backend.log`, or `journalctl -u talkbetter` on a Pi) show whether each part is ON. |
-| No "American accent" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
+| No "Pronunciation clarity" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
 | No grammar or confidence feedback | Add `ANTHROPIC_API_KEY` (to `backend/.env`, or `/etc/talkbetter/env` on a Pi) and restart. |
 | "TalkBetter is already running" | `./stop.sh`, then `./start.sh`. |
 | Port 8000 or 5173 already in use | Find what's using it with `lsof -i :8000` (or `:5173`) and stop it. |
@@ -216,7 +240,8 @@ cd frontend && npm run build
 | `backend/app/services/program_content.py` | The 30-day curriculum: edit text freely, but keep day numbers and activity ids |
 | `backend/app/services/program.py` | Program scoring and progress |
 | `backend/app/services/` | transcription (Groq), fillers/pace, LLM feedback (Claude), pronunciation (Azure); each behind one dispatch function |
-| `deploy/pi/` | Raspberry Pi install script and systemd unit |
+| `deploy/pi/` | Raspberry Pi install script and systemd unit (first install, key edits) |
+| `deploy/ci/`, `.github/workflows/` | Deploy-on-merge pipeline: tests, deploy through the PiFleet gate, Telegram |
 | `frontend/src/` | React + Vite UI (`components/Program.jsx` is the 30-day view) |
 | `docs/spec.html` | Detailed design spec and API reference |
 

@@ -130,23 +130,40 @@ export default function FeedbackReport({ report }) {
       {accent && (
         <div className="card">
           <h3>
-            <span className="card-icon">🗣️</span> American accent
+            <span className="card-icon">🗣️</span> Pronunciation clarity
           </h3>
           <div className="score-block">
             <ScoreRing value={Math.round(accent.pron_score)} color="#a87bff" />
             <div className="score-text">
               <div className="subscores">
+                {accent.prosody_score != null && (
+                  <SubScore label="Intonation & rhythm" value={accent.prosody_score} />
+                )}
+                {accent.weak_sounds_score != null && (
+                  <SubScore label="Weakest sounds" value={accent.weak_sounds_score} />
+                )}
                 <SubScore label="Accuracy" value={accent.accuracy_score} />
                 <SubScore label="Fluency" value={accent.fluency_score} />
                 <SubScore label="Completeness" value={accent.completeness_score} />
               </div>
             </div>
           </div>
+          {accent.weak_sounds?.length > 0 && (
+            <div className="chip-row">
+              <span className="chip-label">Weakest sounds</span>
+              {accent.weak_sounds.map((s) => (
+                <span className="chip" key={s.phoneme}>
+                  /{s.phoneme}/ in “{s.word}” <b>{Math.round(s.accuracy)}</b>
+                </span>
+              ))}
+            </div>
+          )}
           {accent.problem_words?.length > 0 && (
             <div className="chip-row">
-              {accent.problem_words.map((w) => (
-                <span className="chip" key={w.word}>
-                  {w.word}
+              <span className="chip-label">Words to practice</span>
+              {accent.problem_words.map((w, i) => (
+                <span className="chip" key={i}>
+                  {w.word} <b>{w.error_type === "Omission" ? "skipped" : Math.round(w.accuracy)}</b>
                 </span>
               ))}
             </div>
