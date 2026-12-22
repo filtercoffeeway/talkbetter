@@ -168,6 +168,7 @@ function BenchmarkTrend({ bench, description }) {
               <th>Score</th>
               <th>Pronunciation</th>
               <th>Speaking</th>
+              <th title="Experimental, not part of the score">Accent (exp.)</th>
               <th>Fillers/min</th>
               <th>Confidence</th>
               <th>Structure</th>
@@ -185,6 +186,7 @@ function BenchmarkTrend({ bench, description }) {
                 </td>
                 <td>{fmt(w.avg_read_score)}</td>
                 <td>{fmt(w.avg_speak_score)}</td>
+                <td>{fmt(w.avg_american_score)}</td>
                 <td>
                   {fmt(w.avg_filler_rate_per_min)}
                   {w.week > 1 && (

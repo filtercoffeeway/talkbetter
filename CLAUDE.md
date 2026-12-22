@@ -8,7 +8,8 @@ An app that helps a non-native English speaker (the owner, Mahesh)
 improve spoken English along four axes: **filler words, speaking pace, grammar,
 clarity, and American accent**. Audio is captured in the browser and analyzed by
 a Python backend. It runs on the owner's machine or a Raspberry Pi (`deploy/pi/`);
-there are **no local models** — speech-to-text, feedback and accent scoring are cloud APIs.
+speech-to-text, feedback and pronunciation scoring are cloud APIs; the only local model is the small,
+optional, experimental American-accent score.
 
 ## Current status
 **Built and in use.** All four phases and the 30-day program are implemented and tested
@@ -39,6 +40,9 @@ there are **no local models** — speech-to-text, feedback and accent scoring ar
 - Read-aloud headline score (`pron_score`): `backend/app/services/accent_score.py`, our own blend from Azure's raw
   scores (weakest 20% of sounds x completeness). It measures clarity, **not** accent; the UI says "Pronunciation clarity".
   Re-score saved audio without storing anything: `cd backend && .venv/bin/python -m scripts.rescore_recordings [name part]`.
+- Experimental `accent.american_score`: `backend/app/services/american_accent.py` (CommonAccent accent classifier, the one
+  local model, ONNX Runtime). Off unless `models/commonaccent-ecapa.onnx` sits next to the DB (Pi: `/var/lib/talkbetter/models/`,
+  copied by hand; rebuild with `backend/scripts/export_accent_model.py`). Kept out of the program scores.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
   (`services/recordings.py`).
 - Pi deploy: `deploy/pi/deploy.sh [host]` from a laptop (rsync + install + key edit + check), or `deploy/pi/install.sh` on the Pi (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,

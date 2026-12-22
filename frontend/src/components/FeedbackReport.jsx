@@ -170,6 +170,23 @@ export default function FeedbackReport({ report }) {
           )}
         </div>
       )}
+
+      {accent?.american_score != null && (
+        <div className="card">
+          <h3>
+            <span className="card-icon">🇺🇸</span> American accent (experimental)
+          </h3>
+          <div className="score-block">
+            <ScoreRing value={Math.round(accent.american_score)} color="#60a5fa" />
+            <div className="score-text">
+              <p>
+                100 is a typical American speaker. Not part of your daily score. Use the same
+                microphone and watch the weekly average, not single takes.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

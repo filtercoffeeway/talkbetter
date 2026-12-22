@@ -82,6 +82,7 @@ class AccentReport(BaseModel):
     weak_sounds_score: float | None = None    # mean accuracy of the weakest fifth of sounds
     weak_sounds: list[WeakSound] = []         # the lowest few, weakest first
     problem_words: list[WordPronunciation] = []
+    american_score: float | None = None       # experimental, 100 = typical American; see american_accent.py
 
 
 # ---------- Top-level response ----------
@@ -217,6 +218,7 @@ class BenchmarkEntry(BaseModel):
     date: str                                  # date of the first take that day
     score: float | None = None                 # 0.4 * read + 0.6 * speak (whatever is present)
     read_score: float | None = None            # pron_score on the fixed passage
+    american_score: float | None = None        # experimental, not part of score
     speak_score: float | None = None           # speaking composite on the 90-second prompt
     words_per_minute: float | None = None      # speak part
     filler_rate_per_min: float | None = None   # speak part
@@ -231,6 +233,7 @@ class BenchmarkWeek(BaseModel):
     days: int                                  # benchmark days recorded that week
     avg_score: float | None = None
     avg_read_score: float | None = None
+    avg_american_score: float | None = None
     avg_speak_score: float | None = None
     avg_filler_rate_per_min: float | None = None
     avg_confidence: float | None = None

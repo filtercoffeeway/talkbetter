@@ -217,11 +217,13 @@ def list_benchmarks(profile_id: int) -> list[dict]:
     with db.get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT day, part, created_at, score, words_per_minute,
-                   filler_rate_per_min, long_pauses, confidence, structure, clarity
-            FROM benchmark_results
-            WHERE profile_id = ?
-            ORDER BY day, part
+            SELECT b.day, b.part, b.created_at, b.score, b.words_per_minute,
+                   b.filler_rate_per_min, b.long_pauses, b.confidence, b.structure, b.clarity,
+                   json_extract(s.response_json, '$.accent.american_score') AS american_score
+            FROM benchmark_results b
+            LEFT JOIN sessions s ON s.id = b.session_id
+            WHERE b.profile_id = ?
+            ORDER BY b.day, b.part
             """,
             (profile_id,),
         ).fetchall()

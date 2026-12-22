@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     pronunciation_provider: str = "azure"    # only "azure" for now
     azure_speech_key: str = ""
     azure_speech_region: str = ""
+    # Experimental American-accent score; off when the file is missing. Empty =
+    # models/commonaccent-ecapa.onnx next to the database.
+    accent_model_path: Path | None = None
+
+    @property
+    def accent_model_file(self) -> Path:
+        return self.accent_model_path or self.db_path.parent / "models" / "commonaccent-ecapa.onnx"
 
     @property
     def cors_origin_list(self) -> list[str]:
