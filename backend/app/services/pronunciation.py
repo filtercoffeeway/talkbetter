@@ -11,6 +11,10 @@ from app.config import settings
 from app.models.schemas import AccentReport
 
 
+class PronunciationError(RuntimeError):
+    """The provider couldn't score the recording; the message is shown to the user."""
+
+
 def is_available() -> bool:
     """True when the configured provider has what it needs to run.
 

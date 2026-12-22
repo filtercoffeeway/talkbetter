@@ -635,6 +635,12 @@ button {
   color: #fff;
 }
 
+.chip-label {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 /* Score ring */
 .score-block {
   display: flex;

@@ -13,6 +13,7 @@ import pytest
 
 from app.config import settings
 from app.models.schemas import AccentReport, WordPronunciation
+from app.services.pronunciation import PronunciationError
 from tests.conftest import FAKE_LANGUAGE, FAKE_PACE, FAKE_TRANSCRIPT
 
 FAKE_ACCENT = AccentReport(
@@ -295,3 +296,23 @@ def test_read_aloud_skips_grammar_check(client, mock_transcribe, mock_pace, mock
     assert r.status_code == 200
     assert r.json()["language"] is None
     mock_llm.assert_not_called()
+
+
+def test_analyze_accent_failure_reports_reason_and_saves_nothing(client, mock_transcribe, mock_pace):
+    """A provider failure is a readable 502, and the take isn't used up."""
+    client.post("/api/profiles", json={"name": "Mahesh"})
+    with (
+        patch("app.services.pronunciation.is_available", return_value=True),
+        patch(
+            "app.services.pronunciation.assess",
+            side_effect=PronunciationError("Azure rejected the speech key."),
+        ),
+    ):
+        r = client.post(
+            "/api/analyze",
+            files={"audio": _audio_file()},
+            data={"reference_text": "Press and hold the water bottle.", "profile_id": "1"},
+        )
+    assert r.status_code == 502
+    assert r.json()["detail"] == "Azure rejected the speech key."
+    assert client.get("/api/profiles").json()[0]["session_count"] == 0

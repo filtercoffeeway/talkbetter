@@ -67,11 +67,20 @@ class WordPronunciation(BaseModel):
     phonemes: list[PhonemeScore] = []
 
 
+class WeakSound(BaseModel):
+    phoneme: str
+    word: str                        # the word it was weakest in
+    accuracy: float
+
+
 class AccentReport(BaseModel):
     accuracy_score: float            # 0-100
     fluency_score: float
     completeness_score: float
-    pron_score: float                # overall
+    pron_score: float                # headline: our stricter blend, see services/accent_score.py
+    prosody_score: float | None = None        # stress, intonation, rhythm
+    weak_sounds_score: float | None = None    # mean accuracy of the weakest fifth of sounds
+    weak_sounds: list[WeakSound] = []         # the lowest few, weakest first
     problem_words: list[WordPronunciation] = []
 
 

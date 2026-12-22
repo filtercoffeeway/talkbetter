@@ -3,7 +3,14 @@
 
 async function asJson(res, label) {
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
+    let detail = await res.text().catch(() => "");
+    try {
+      // FastAPI errors are {"detail": "..."}; show just the message.
+      const body = JSON.parse(detail);
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // Not JSON: show the raw text.
+    }
     throw new Error(`${label} failed (${res.status}): ${detail}`);
   }
   return res.json();

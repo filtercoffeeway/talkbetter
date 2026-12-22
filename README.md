@@ -39,7 +39,7 @@ Your history across all sessions: pace, fillers, clarity and pronunciation over 
 |---|---|---|
 | Transcript, words per minute, long pauses | Whisper hosted by [Groq](https://groq.com) | Groq API key |
 | Filler words ("um", "like", "you know", …) | counted on the transcript | Groq API key |
-| American accent (per word and per sound) | [Azure Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment) | Azure Speech key + region, `ffmpeg` |
+| Pronunciation clarity (per word and per sound) | [Azure Pronunciation Assessment](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-pronunciation-assessment) | Azure Speech key + region, `ffmpeg` |
 | Grammar you can hear, clarity | Claude | Anthropic API key |
 | Confidence, structure (thought process), vocabulary, and a "say it like this" rewrite | Claude, scored against a fixed rubric | Anthropic API key |
 
@@ -193,7 +193,7 @@ All settings live in `backend/.env` (on a Pi: `/etc/talkbetter/env`). See [`back
 |---|---|
 | No microphone prompt, or recording fails | Use `http://localhost:5173` or an HTTPS address (a plain `http://` address to another machine can't use the mic), and check the browser's site permissions. |
 | "Transcription is not configured" | Add `GROQ_API_KEY` and restart. The backend's startup lines (`backend.log`, or `journalctl -u talkbetter` on a Pi) show whether each part is ON. |
-| No "American accent" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
+| No "Pronunciation clarity" section | Add `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION`, check `ffmpeg` is installed, and restart. |
 | No grammar or confidence feedback | Add `ANTHROPIC_API_KEY` (to `backend/.env`, or `/etc/talkbetter/env` on a Pi) and restart. |
 | "TalkBetter is already running" | `./stop.sh`, then `./start.sh`. |
 | Port 8000 or 5173 already in use | Find what's using it with `lsof -i :8000` (or `:5173`) and stop it. |

@@ -206,6 +206,8 @@ docstring describing exactly what to build. Implement them in phase order.</p>
                            "grammar_issues": [{original,suggestion,explanation}],
                            "clarity": { "score": 0-100, "summary": str, "suggestions": [str] } },
   "accent":       null | { "accuracy_score","fluency_score","completeness_score","pron_score": float,
+                           "prosody_score","weak_sounds_score": null | float,
+                           "weak_sounds": [{phoneme,word,accuracy}],
                            "problem_words": [{word,accuracy,error_type,phonemes:[{phoneme,accuracy}]}] },
   "session_id":   null | int            // Phase 4: set when profile_id was supplied
 }</code></pre>
@@ -300,6 +302,7 @@ and filler-word breakdown. This is the first end-to-end loop; get it solid befor
 <ul>
   <li><code>transcription.py</code> dispatches on <code>TRANSCRIPTION_PROVIDER</code> (only
   <code>groq</code>); <code>is_available()</code> is false without a key and the endpoint returns 503.</li>
+  <li>If the accent provider rejects or can't score a recording, the endpoint returns 502 with the reason in <code>detail</code> and stores no session or benchmark result, so the take can be retried.</li>
   <li><code>transcription_groq.py</code> sends the uploaded bytes as-is (webm accepted, no transcode)
   to Groq's Whisper API with <code>response_format="verbose_json"</code>,
   <code>timestamp_granularities=["word","segment"]</code>, <code>language="en"</code> and
@@ -366,11 +369,14 @@ the provider isn't set up.</p>
   <li>Create an Azure Speech resource; put key + region in <code>.env</code>.</li>
   <li>Transcode the uploaded webm to <strong>16kHz mono PCM WAV</strong> with ffmpeg (Azure requirement).</li>
   <li>Build <code>PronunciationAssessmentConfig(reference_text, GradingSystem.HundredMark,
-  Granularity.Phoneme, enable_miscue=True)</code> and run recognition.</li>
+  Granularity.Phoneme, enable_miscue=True)</code>, call <code>enable_prosody_assessment()</code> (en-US only) and run recognition.</li>
   <li>Read the scores off <code>PronunciationAssessmentResult</code> (<code>accuracy_score</code>,
-  <code>fluency_score</code>, <code>completeness_score</code>, <code>pronunciation_score</code>, and
+  <code>fluency_score</code>, <code>completeness_score</code>, <code>prosody_score</code>, and
   per-word / per-phoneme scores).</li>
-  <li>Flag words with accuracy below 60 (or with an error type) as <code>problem_words</code>.</li>
+  <li>The headline <code>pron_score</code> is ours, not Azure's lenient overall (<code>services/accent_score.py</code>):
+  <code>weak_sounds_score</code> (mean of the weakest 20% of sounds) times completeness. It measures clarity, not
+  accent, and the UI labels it "Pronunciation clarity". <code>prosody_score</code> is shown but not in the headline. <code>weak_sounds</code> lists up to five sounds below 80.</li>
+  <li>Flag words with accuracy below 80 (or with an error type) as <code>problem_words</code>.</li>
 </ul>
 <ul>
   <li>Frontend already has accent mode + reference textarea; replace the placeholder with a real

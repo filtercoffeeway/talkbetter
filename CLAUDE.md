@@ -36,6 +36,9 @@ there are **no local models** — speech-to-text, feedback and accent scoring ar
 - Services: `backend/app/services/{transcription,filler_pace,llm_feedback,pronunciation}.py`
   (`transcription.py` dispatches to `transcription_groq.py`; `pronunciation.py` to `pronunciation_azure.py`).
 - Config (reads `.env`): `backend/app/config.py`; template in `backend/.env.example`.
+- Read-aloud headline score (`pron_score`): `backend/app/services/accent_score.py`, our own blend from Azure's raw
+  scores (weakest 20% of sounds x completeness). It measures clarity, **not** accent; the UI says "Pronunciation clarity".
+  Re-score saved audio without storing anything: `cd backend && .venv/bin/python -m scripts.rescore_recordings [name part]`.
 - `SAVE_RECORDINGS=true` archives accent-practice audio + its sentence to `data/recordings/`
   (`services/recordings.py`).
 - Pi deploy: `deploy/pi/deploy.sh [host]` from a laptop (rsync + install + key edit + check), or `deploy/pi/install.sh` on the Pi (rerunnable; `/opt/talkbetter`, keys in `/etc/talkbetter/env`,
