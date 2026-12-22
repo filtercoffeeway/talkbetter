@@ -23,6 +23,9 @@ frontend/.vite/
 data/recordings/*
 !data/recordings/.gitkeep
 
+# Accent model file (83 MB, see backend/scripts/export_accent_model.py)
+data/models/
+
 # Local progress DB (per-machine, contains personal practice history)
 data/*.db
 data/*.db.*

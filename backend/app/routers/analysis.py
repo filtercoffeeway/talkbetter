@@ -18,6 +18,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from app.config import settings
 from app.models.schemas import AnalysisResponse
 from app.services import (
+    american_accent,
     filler_pace,
     llm_feedback,
     program,
@@ -87,6 +88,12 @@ async def analyze(
         except pronunciation.PronunciationError as exc:
             logger.warning("Accent scoring failed: %s", exc)
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+        # Experimental extra: never fail the take over it.
+        if american_accent.is_available():
+            try:
+                response.accent.american_score = american_accent.score(audio_bytes, src_suffix)
+            except Exception:
+                logger.exception("American-accent score failed")
 
     # --- Phase 4: persist the session for progress tracking ---
     # Optional: free-standing one-off analyses (no profile) still work.

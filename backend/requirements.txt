@@ -13,6 +13,9 @@ anthropic>=0.39.0
 
 # --- Phase 3: American-accent scoring (Azure; needs AZURE_SPEECH_KEY/REGION) ---
 azure-cognitiveservices-speech>=1.40.0
+# Experimental accent score (CommonAccent model, services/american_accent.py)
+onnxruntime>=1.22
+numpy>=2.1
 
 # --- Utilities ---
 python-dotenv>=1.0.1

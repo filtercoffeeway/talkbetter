@@ -208,6 +208,7 @@ docstring describing exactly what to build. Implement them in phase order.</p>
   "accent":       null | { "accuracy_score","fluency_score","completeness_score","pron_score": float,
                            "prosody_score","weak_sounds_score": null | float,
                            "weak_sounds": [{phoneme,word,accuracy}],
+                           "american_score": null | float,   // experimental, 100 = typical American
                            "problem_words": [{word,accuracy,error_type,phonemes:[{phoneme,accuracy}]}] },
   "session_id":   null | int            // Phase 4: set when profile_id was supplied
 }</code></pre>
@@ -255,7 +256,7 @@ adds <code>speaking</code> (speak activities, LLM configured) and <code>program<
   <tr><td><code>GET /api/program[?profile_id=]</code></td><td><code>ProgramResponse</code>: weeks, 30 days × activities
   (benchmark first), per-activity <code>result</code>, day <code>status</code> (locked/available/completed), <code>summary</code>.</td></tr>
   <tr><td><code>GET /api/program/benchmarks?profile_id=</code></td><td><code>BenchmarkHistory</code>: per-day entries
-  (score, read/speak, wpm, fillers/min, confidence, structure, clarity), weekly averages, baseline, latest.</td></tr>
+  (score, read/speak, experimental <code>american_score</code>, wpm, fillers/min, confidence, structure, clarity), weekly averages, baseline, latest.</td></tr>
 </table>
 <p class="muted">Field shapes are in <code>schemas.py</code> (ProgramResponse, BenchmarkHistory, SpeakingAssessment,
 ProgramAttempt). Day numbers and activity ids are progress keys — don't renumber them.</p>
@@ -376,6 +377,10 @@ the provider isn't set up.</p>
   <li>The headline <code>pron_score</code> is ours, not Azure's lenient overall (<code>services/accent_score.py</code>):
   <code>weak_sounds_score</code> (mean of the weakest 20% of sounds) times completeness. It measures clarity, not
   accent, and the UI labels it "Pronunciation clarity". <code>prosody_score</code> is shown but not in the headline. <code>weak_sounds</code> lists up to five sounds below 80.</li>
+  <li><strong>Experimental American-accent score</strong> (<code>services/american_accent.py</code>):
+  <code>accent.american_score</code>, from the local CommonAccent classifier via ONNX Runtime. 100 = median of 40 American
+  speakers in our check. Never part of <code>pron_score</code> or the daily score; null under 10 s of audio, on error, or when
+  <code>models/commonaccent-ecapa.onnx</code> isn't next to the database (<code>ACCENT_MODEL_PATH</code> overrides).</li>
   <li>Flag words with accuracy below 80 (or with an error type) as <code>problem_words</code>.</li>
 </ul>
 <ul>
