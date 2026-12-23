@@ -230,6 +230,18 @@ def list_benchmarks(profile_id: int) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def restart(profile_id: int) -> None:
+    """Delete everything a profile has recorded, so the program starts at day 1.
+
+    The profile itself and other people's results stay. The DB is backed up
+    first; if that fails nothing is deleted.
+    """
+    db.backup("before-restart")
+    with db.get_conn() as conn:
+        for table in ("benchmark_results", "program_activity_results", "sessions"):
+            conn.execute(f"DELETE FROM {table} WHERE profile_id = ?", (profile_id,))
+
+
 def _current_streak(created_ats) -> int:
     """Count consecutive calendar days with >=1 session, ending today/yesterday.
 

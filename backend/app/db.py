@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
 from typing import Iterator
 
 from app.config import settings
@@ -111,6 +113,20 @@ def get_conn() -> Iterator[sqlite3.Connection]:
         conn.commit()
     finally:
         conn.close()
+
+
+def backup(label: str) -> Path:
+    """Copy the whole DB to ``backups/<label>-<time>.db`` next to it; return the path."""
+    folder = settings.db_path.parent / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{label}-{datetime.now():%Y%m%d-%H%M%S-%f}.db"
+    with get_conn() as conn:
+        copy = sqlite3.connect(path)
+        try:
+            conn.backup(copy)
+        finally:
+            copy.close()
+    return path
 
 
 def init_db() -> None:

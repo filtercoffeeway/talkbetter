@@ -257,6 +257,8 @@ adds <code>speaking</code> (speak activities, LLM configured) and <code>program<
   (benchmark first), per-activity <code>result</code>, day <code>status</code> (locked/available/completed), <code>summary</code>.</td></tr>
   <tr><td><code>GET /api/program/benchmarks?profile_id=</code></td><td><code>BenchmarkHistory</code>: per-day entries
   (score, read/speak, experimental <code>american_score</code>, wpm, fillers/min, confidence, structure, clarity), weekly averages, baseline, latest.</td></tr>
+  <tr><td><code>POST /api/program/restart?profile_id=</code></td><td>Backs up the DB to <code>backups/</code>, deletes that
+  profile's sessions, activity results and benchmarks, returns its <code>ProgramResponse</code> at day 1.</td></tr>
 </table>
 <p class="muted">Field shapes are in <code>schemas.py</code> (ProgramResponse, BenchmarkHistory, SpeakingAssessment,
 ProgramAttempt). Day numbers and activity ids are progress keys — don't renumber them.</p>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Chart from "chart.js/auto";
 import Recorder from "./Recorder.jsx";
 import FeedbackReport from "./FeedbackReport.jsx";
-import { analyzeAudio, getBenchmarks, getProgram } from "../lib/api.js";
+import { analyzeAudio, getBenchmarks, getProgram, restartProgram } from "../lib/api.js";
 
 // The 30-day, 30-minute program for one profile:
 //   - benchmark trend (the fixed daily exercise — the ground truth for progress)
@@ -15,6 +15,8 @@ export default function Program({ profile, onSaved }) {
   const [day, setDay] = useState(null);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Bumped on restart so open activities drop the reports they are showing.
+  const [runKey, setRunKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,8 +51,17 @@ export default function Program({ profile, onSaved }) {
     onSaved?.();
   }
 
+  async function restart() {
+    const fresh = await restartProgram(profile.id);
+    setProgram(fresh);
+    setBench(null);
+    setDay(fresh.summary.current_day);
+    setRunKey((k) => k + 1);
+    recorded();
+  }
+
   return (
-    <section className="program">
+    <section className="program" key={runKey}>
       <div className="card program-head">
         <h3>
           <span className="card-icon">📅</span> {program.title}
@@ -70,6 +81,7 @@ export default function Program({ profile, onSaved }) {
             style={{ width: `${(s.completed_days / s.total_days) * 100}%` }}
           />
         </div>
+        <RestartControl name={profile.name} onRestart={restart} />
       </div>
 
       <BenchmarkTrend bench={bench} description={program.benchmark_description} />
@@ -122,6 +134,58 @@ export default function Program({ profile, onSaved }) {
         onRecorded={recorded}
       />
     </section>
+  );
+}
+
+// ---------- restart ----------
+// Two steps, because it clears every score this profile has.
+function RestartControl({ name, onRestart }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onRestart(); // on success the program remounts, closing this
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  if (!asking)
+    return (
+      <button className="restart-btn" onClick={() => setAsking(true)}>
+        ↺ Restart from day 1
+      </button>
+    );
+
+  return (
+    <div className="restart-confirm" role="group" aria-label="Confirm restart">
+      <p>
+        This clears all of {name}'s scores, benchmarks and practice history. A backup is saved
+        first, but the app can't bring it back for you.
+      </p>
+      <div className="restart-actions">
+        <button className="restart-btn danger" onClick={confirm} disabled={busy}>
+          {busy ? "Restarting…" : "Clear and restart"}
+        </button>
+        <button
+          className="restart-btn"
+          onClick={() => {
+            setAsking(false);
+            setError(null);
+          }}
+          disabled={busy}
+          autoFocus
+        >
+          Cancel
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 """Tests for the 30-day program: curriculum, scoring, attempts, benchmark trend."""
 import io
+import sqlite3
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -211,3 +212,49 @@ def test_benchmark_history_combines_parts_and_averages_weeks(client, profile):
 def test_benchmarks_unknown_profile_404(client):
     assert client.get("/api/program/benchmarks?profile_id=999").status_code == 404
     assert client.get("/api/program?profile_id=999").status_code == 404
+
+
+# ---------- restart ----------
+def test_restart_clears_only_that_profile_and_keeps_a_backup(client, profile, tmp_db):
+    other = client.post("/api/profiles", json={"name": "Someone else"}).json()["id"]
+    with services():
+        for pid in (profile, other):
+            _post(client, pid, 1, "benchmark-read")
+            _post(client, pid, 1, "benchmark-speak")
+
+    r = client.post(f"/api/program/restart?profile_id={profile}")
+
+    assert r.status_code == 200
+    assert r.json()["summary"]["current_day"] == 1
+    assert all(a["result"] is None for d in r.json()["days"] for a in d["activities"])
+
+    def standing(pid):
+        bench = client.get(f"/api/program/benchmarks?profile_id={pid}").json()
+        history = client.get(f"/api/history?profile_id={pid}").json()
+        return len(bench["entries"]), len(history["sessions"])
+
+    assert standing(profile) == (0, 0)
+    assert standing(other) == (1, 2)
+
+    backups = list((tmp_db.parent / "backups").glob("before-restart-*.db"))
+    assert len(backups) == 1
+    conn = sqlite3.connect(backups[0])
+    assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 4
+    conn.close()
+
+    # The first take after a restart is a fresh baseline.
+    with services():
+        _post(client, profile, 1, "benchmark-read")
+    assert standing(profile) == (1, 1)
+
+
+def test_restart_deletes_nothing_if_the_backup_fails(client, profile):
+    with services():
+        _post(client, profile, 1, "benchmark-read")
+    with patch("app.db.backup", side_effect=OSError("disk full")), pytest.raises(OSError):
+        client.post(f"/api/program/restart?profile_id={profile}")
+    assert len(client.get(f"/api/history?profile_id={profile}").json()["sessions"]) == 1
+
+
+def test_restart_unknown_profile_404(client):
+    assert client.post("/api/program/restart?profile_id=999").status_code == 404

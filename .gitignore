@@ -25,6 +25,7 @@ data/recordings/*
 
 # Accent model file (83 MB, see backend/scripts/export_accent_model.py)
 data/models/
+data/backups/
 
 # Local progress DB (per-machine, contains personal practice history)
 data/*.db
