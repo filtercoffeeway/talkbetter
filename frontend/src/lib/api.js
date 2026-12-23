@@ -63,3 +63,11 @@ export async function getBenchmarks(profileId) {
   const res = await fetch(`/api/program/benchmarks?profile_id=${encodeURIComponent(profileId)}`);
   return asJson(res, "Load benchmarks"); // shape = BenchmarkHistory
 }
+
+// Deletes this profile's scores and history (the backend keeps a backup).
+export async function restartProgram(profileId) {
+  const res = await fetch(`/api/program/restart?profile_id=${encodeURIComponent(profileId)}`, {
+    method: "POST",
+  });
+  return asJson(res, "Restart"); // shape = ProgramResponse, back at day 1
+}

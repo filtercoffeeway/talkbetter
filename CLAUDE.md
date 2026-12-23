@@ -63,7 +63,8 @@ optional, experimental American-accent score.
   response includes `session_id`. Persistence works even before Phases 1–3 land (metrics nullable).
 - **30-day program (built, the default view).** 30 days × 30 min. Content in
   `backend/app/services/program_content.py`; scoring + assembly in `services/program.py`; endpoints
-  `GET /api/program[?profile_id=]` and `GET /api/program/benchmarks?profile_id=` (`routers/program.py`).
+  `GET /api/program[?profile_id=]` and `GET /api/program/benchmarks?profile_id=`, `POST /api/program/restart?profile_id=` (clears the profile's scores and
+  history after a DB backup) (`routers/program.py`).
   Every day opens with a **fixed benchmark** (same read-aloud passage + a 90 s opinion answer with a
   rotating topic in a fixed format). Only the first take per day is stored (`benchmark_results`,
   UNIQUE per day+part), so the weekly trend is honest. Practice results live in

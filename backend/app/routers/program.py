@@ -4,6 +4,8 @@
   GET /api/program?profile_id=<id>           -> curriculum + that profile's activity results,
                                                 day statuses and a summary
   GET /api/program/benchmarks?profile_id=<id>-> the daily benchmark trend (per day + per week)
+  POST /api/program/restart?profile_id=<id>  -> back up the DB, delete that profile's scores and
+                                                history, and return the program at day 1
 
 Attempts are recorded as a side effect of POST /api/analyze with
 ``program_day`` + ``activity_id``.
@@ -34,3 +36,10 @@ def get_program(
 def get_benchmarks(profile_id: int = Query(...)) -> BenchmarkHistory:
     _check_profile(profile_id)
     return program.get_benchmarks(profile_id)
+
+
+@router.post("/program/restart", response_model=ProgramResponse)
+def restart_program(profile_id: int = Query(...)) -> ProgramResponse:
+    _check_profile(profile_id)
+    storage.restart(profile_id)
+    return program.get_program(profile_id)
